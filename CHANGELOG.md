@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.20.2] - 2026-11-28
+
+### Fixed
+- **Bleeding of unstated amount is not drawn as a grade** (plan 133 step 7). data-model 4.58.0 adds
+  `body-vulva-bleeding` option `0.5` "Bleeding (amount not stated)", marked `unspecified: true`, for importers whose
+  source says bleeding without an amount. It read as the nearest anchor, Moderate: FEMM and Mira wrote it `M`. Now
+  exactly `0.5` is its own band, `unspecified` (`BLEEDING_UNSPECIFIED_BAND`, `BLEEDING_UNSPECIFIED_VALUE`, exported):
+  a spec may give it a rule in `mappingRules.bleeding`; without one it draws the Moderate fragment without its letter
+  or code (FEMM, Mira: the bleeding colour, no letter; Creighton, Billings, Chart Neo: their bleeding stamp, as
+  before), below any stated band of the same day. A value near 0.5 still reads as the nearest grade.
+  `bleedingBandOf(0.5)` is `unspecified`, so a picker matching `bleedingNotation[].band` finds no letter for it.
+
 ## [0.20.1] - 2026-11-27
 
 ### Fixed

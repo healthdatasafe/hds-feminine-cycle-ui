@@ -63,6 +63,7 @@ Bleeding intensity comes from the canonical `body-vagina-bleeding` stream. Value
 | `medium`     | magenta + `M` letter      |
 | `light`      | magenta + `L` letter      |
 | `spotting`   | light pink (no letter)    |
+| `unspecified` (flow `0.5`, amount not stated) | magenta (no letter) |
 
 Brown-substate (`bleeding-brown-dark` stream) renders as the brown swatch and overrides bleeding when present on the same day.
 
