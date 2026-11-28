@@ -99,7 +99,7 @@ function composeObservations (
     const rules = rep.spec.mappingRules[role];
     if (!rules) continue;
     const optionKey = pickOptionKey(role, list, rep, opts);
-    const fragment = optionKey != null ? fragmentOf(rep, role, optionKey) : undefined;
+    const fragment = optionKey != null ? roleFragmentOf(rep, role, optionKey) : undefined;
     if (fragment) roleFragments.set(role, fragment);
     if (fragment && role === 'mucus') frequency = frequencyOf(list, rep, optionKey!);
   }
@@ -215,6 +215,8 @@ function pickOptionKey (
     return best;
   }
   const orderedOptions = Object.keys(rules);
+  // Bleeding of unstated amount draws even when the spec has no rule for it, below every stated band of the day.
+  if (role === 'bleeding' && !(BLEEDING_UNSPECIFIED_BAND in rules)) orderedOptions.unshift(BLEEDING_UNSPECIFIED_BAND);
 
   let bestIndex = -1;
   for (const ev of list) {
@@ -244,16 +246,44 @@ const BLEEDING_ANCHORS: ReadonlyArray<[number, string]> = [
 ];
 
 /**
+ * The `body-vulva-bleeding` option marked `unspecified: true` (data-model 4.58.0): "Bleeding (amount not stated)",
+ * written by importers whose source says bleeding without an amount. It is not a grade on the scale: never a nearest
+ * anchor, and read only as itself.
+ */
+export const BLEEDING_UNSPECIFIED_VALUE = 0.5;
+/**
+ * Its band. A spec may give it a rule in `mappingRules.bleeding`; without one it draws the Moderate band's fragment
+ * without its letter or code (bleeding at period level, no grade shown), below any stated band of the same day.
+ */
+export const BLEEDING_UNSPECIFIED_BAND = 'unspecified';
+
+/**
  * The band of a flow above 0: that of its nearest anchor, so a device's value between two anchors reads as the
  * nearer one (as hds-lib `eventToShortText` labels it and `cyclePhaseAt` thresholds it). On the midpoint, the lower.
+ * Exactly `BLEEDING_UNSPECIFIED_VALUE` is `BLEEDING_UNSPECIFIED_BAND`; a value near it reads as the nearest grade.
  * Pickers read a stored flow back as a bleeding letter through it (`bleedingNotation[].band`).
  */
 export function bleedingBandOf (value: number, inPeriod?: boolean): string {
+  if (value === BLEEDING_UNSPECIFIED_VALUE) return BLEEDING_UNSPECIFIED_BAND;
+  return nearestBleedingBand(value, inPeriod);
+}
+
+function nearestBleedingBand (value: number, inPeriod?: boolean): string {
   for (let i = 0; i < BLEEDING_ANCHORS.length - 1; i++) {
     const [anchor, band] = BLEEDING_ANCHORS[i];
     if (value <= (anchor + BLEEDING_ANCHORS[i + 1][0]) / 2) return inPeriod && band === 'spotting' ? 'light' : band;
   }
   return BLEEDING_ANCHORS[BLEEDING_ANCHORS.length - 1][1];
+}
+
+/** `fragmentOf`, and the default fragment of bleeding of unstated amount (`BLEEDING_UNSPECIFIED_BAND`). */
+function roleFragmentOf (rep: Representation, role: string, key: string): MappingRuleFragment | undefined {
+  const fragment = fragmentOf(rep, role, key);
+  if (fragment || role !== 'bleeding' || key !== BLEEDING_UNSPECIFIED_BAND) return fragment;
+  const graded = fragmentOf(rep, role, nearestBleedingBand(BLEEDING_UNSPECIFIED_VALUE));
+  if (!graded) return undefined;
+  const { letter: _letter, code: _code, ...ungraded } = graded;
+  return ungraded;
 }
 
 function readOptionCandidates (

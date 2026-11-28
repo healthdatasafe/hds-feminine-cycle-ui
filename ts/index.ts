@@ -37,7 +37,7 @@ export type {
 
 export { registry } from './registry.ts';
 export { longestCode } from './longestCode.ts';
-export { composeCellInput, stickerOf, bleedingBandOf } from './composeCellInput.ts';
+export { composeCellInput, stickerOf, bleedingBandOf, BLEEDING_UNSPECIFIED_VALUE, BLEEDING_UNSPECIFIED_BAND } from './composeCellInput.ts';
 export { CHART_STAMP_ITEM, CHART_STAMP_TYPE, chartedStampOf, stampChoices, stampFitsDay } from './chartStamp.ts';
 export type { ChartedStamp, StampChoice } from './chartStamp.ts';
 export { isPeakOption } from './mucusOption.ts';
