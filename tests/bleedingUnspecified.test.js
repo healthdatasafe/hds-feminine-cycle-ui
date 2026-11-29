@@ -35,6 +35,30 @@ test('[BLU3] a stated grade the same day wins over the unstated amount', () => {
   assert.equal(composeCellInput([flow(0.35), flow(0.5)], femm).letter, 'L');
 });
 
+test('[BLU6] two bleeding records on one day: the strongest grade wins, whatever order the spec lists (B-2026-11-28-15)', () => {
+  const legacy = (value) => ({ time: 0, streamIds: ['body-vagina-bleeding'], type: 'ratio/proportion', content: value });
+  for (const id of ['femm', 'mira']) {
+    const rep = registry.get(id);
+    // heavy (M) and spotting (no letter): FEMM and Mira list spotting last, it used to win
+    assert.equal(composeCellInput([flow(0.75), flow(0.08)], rep).letter, 'M', id);
+    assert.equal(composeCellInput([flow(0.08), flow(0.75)], rep).letter, 'M', id);
+    assert.equal(composeCellInput([flow(0.35), flow(0.08)], rep).letter, 'L', id);
+  }
+  // Creighton: brown (presence) and heavy on one day; brown is listed last
+  const creighton = registry.get('creighton');
+  const brownItem = creighton.spec.consumes.find((c) => c.role === 'bleeding' && c.presenceOption === 'brown');
+  if (brownItem) {
+    const brown = { time: 0, streamIds: [brownItem.itemKey], type: 'activity/plain', content: null };
+    const heavyOnly = composeCellInput([flow(0.75)], creighton);
+    assert.deepEqual(composeCellInput([flow(0.75), brown], creighton), heavyOnly);
+  }
+  // the same day through the legacy item
+  const femm = registry.get('femm');
+  if (femm.spec.consumes.some((c) => c.itemKey === 'body-vagina-bleeding')) {
+    assert.equal(composeCellInput([flow(0.08), legacy(0.75)], femm).letter, 'M');
+  }
+});
+
 test('[BLU4] stamp methods: the bleeding stamp, as any period bleeding', () => {
   for (const id of ['creighton', 'billings', 'chartneo']) {
     const rep = registry.get(id);

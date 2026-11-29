@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.20.3] - 2026-11-29
+
+### Fixed
+- **Two bleeding records on one day draw the strongest grade** (B-2026-11-28-15). `pickOptionKey` kept the band listed
+  last in the spec's `mappingRules.bleeding`, so with both `body-vulva-bleeding` and the legacy `body-vagina-bleeding`
+  (or a duplicate) on one day, FEMM and Mira drew spotting over heavy and Creighton brown over red. The band is now
+  picked by grade: unstated amount, brown, spotting, light, moderate, heavy; the rules order only breaks a tie
+  (test `[BLU6]`).
+
 ## [0.20.2] - 2026-11-28
 
 ### Fixed
