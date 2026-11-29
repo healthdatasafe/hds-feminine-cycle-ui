@@ -217,13 +217,18 @@ function pickOptionKey (
   const orderedOptions = Object.keys(rules);
   // Bleeding of unstated amount draws even when the spec has no rule for it, below every stated band of the day.
   if (role === 'bleeding' && !(BLEEDING_UNSPECIFIED_BAND in rules)) orderedOptions.unshift(BLEEDING_UNSPECIFIED_BAND);
+  // Bleeding: the strongest grade of the day wins, whatever order the spec lists its bands in (B-2026-11-28-15);
+  // the rules order only breaks a tie between two keys of the same grade.
+  const rankOf = (idx: number): number => role === 'bleeding'
+    ? (BLEEDING_GRADE[orderedOptions[idx]] ?? 0) * orderedOptions.length + idx
+    : idx;
 
   let bestIndex = -1;
   for (const ev of list) {
     const candidates = readOptionCandidates(role, ev, rep, opts);
     for (const candidate of candidates) {
       const idx = orderedOptions.indexOf(ruleKeyOf(rep, role, candidate));
-      if (idx > bestIndex) bestIndex = idx;
+      if (idx >= 0 && (bestIndex < 0 || rankOf(idx) > rankOf(bestIndex))) bestIndex = idx;
     }
   }
   if (bestIndex < 0) return null;
@@ -256,6 +261,20 @@ export const BLEEDING_UNSPECIFIED_VALUE = 0.5;
  * without its letter or code (bleeding at period level, no grade shown), below any stated band of the same day.
  */
 export const BLEEDING_UNSPECIFIED_BAND = 'unspecified';
+
+/**
+ * How strong a bleeding band is, to pick one when a day holds several bleeding records (both `body-vulva-bleeding`
+ * and the legacy `body-vagina-bleeding`, or a duplicate): the unstated amount lowest, then brown, spotting, light,
+ * moderate, heavy. A band a spec adds and this table does not know ranks with the unstated amount.
+ */
+const BLEEDING_GRADE: Readonly<Record<string, number>> = {
+  [BLEEDING_UNSPECIFIED_BAND]: 0,
+  brown: 1,
+  spotting: 2,
+  light: 3,
+  medium: 4,
+  heavy: 5
+};
 
 /**
  * The band of a flow above 0: that of its nearest anchor, so a device's value between two anchors reads as the
