@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-11-30
+
+### Fixed
+- **A delegate's confirm is not "corrected by your contact"** (plan 128 D69, data-model 4.63.0): `isCuratedDay` (and so
+  `markCurated`'s ✱, the spoken day and the note) counts a `correct`, or an activity it does not know that changed a
+  field; a `confirm` (a value her delegate confirmed before it was written, nothing changed) no longer marks the day.
+  Reported by Easy-Monitor.
+
 ### Changed
 - Lint toolchain: eslint 10 and neostandard 0.14.1, with typescript-eslint 8.74 (dev only, no code change).
 
