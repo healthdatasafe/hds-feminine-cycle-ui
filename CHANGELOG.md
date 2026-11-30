@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-11-30
+
+### Added
+- **A day a contact corrected** (data-model 4.59.0 `clientData.hdsCuration`, B-2026-11-30-4): `CycleChart` prop
+  `markCurated` (default off) draws `CURATED_MARK` (✱) in the day's cell, says "corrected by your contact" with the day,
+  and writes a note under the chart (five languages, `curatedBy`, `noteCurated`). `isCuratedDay(day)` for a host that
+  draws its own mark with `renderDay` (and leaves `markCurated` off). Test `curatedMark.test.js`.
+
 ## [0.20.3] - 2026-11-29
 
 ### Fixed
