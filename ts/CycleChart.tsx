@@ -46,7 +46,21 @@ export interface CycleChartProps<T extends ChartEvent = ChartEvent> {
   selected?: { cycleId: string; day: number } | null;
   /** The host's line under a row (its first-day question, a confirm of the row). */
   rowNote?: (cycle: ChartCycle<T>) => React.ReactNode;
+  /**
+   * Mark a day one of whose records a contact corrected (`clientData.hdsCuration`, data-model 4.59.0): `CURATED_MARK` in
+   * its cell, "corrected by your contact" when it is spoken, and a line under the chart. Default: off. A host that draws
+   * its own mark (with `renderDay` and `isCuratedDay`) leaves it off.
+   */
+  markCurated?: boolean;
   className?: string;
+}
+
+/** The mark of a day a contact corrected (`markCurated`). */
+export const CURATED_MARK = '✱';
+
+/** Whether a contact corrected one of the day's records (`clientData.hdsCuration`, data-model 4.59.0). */
+export function isCuratedDay (day: { events: ReadonlyArray<{ clientData?: { [key: string]: unknown } | null }> }): boolean {
+  return day.events.some(e => e.clientData?.hdsCuration != null);
 }
 
 interface Words {
@@ -56,6 +70,8 @@ interface Words {
   /** A method by its name, else by its id. */
   method: (id: string) => string;
   letter: string;
+  /** `markCurated`: a day a contact corrected is marked and said so */
+  curated: boolean;
 }
 
 function intlDate (date: string, style: 'long' | 'short', lang: string): string {
@@ -87,7 +103,8 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
       const label = registry.get(id)?.spec.label;
       return label ? localize(label) : id;
     },
-    letter: rep ? peakLetterOf(rep) : ''
+    letter: rep ? peakLetterOf(rep) : '',
+    curated: props.markCurated === true
   };
   const id = useId();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -161,6 +178,7 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
       {drafts.some(({ draft }) => draft.state === 'edited') && <p className='hdsfc-note'>{words.say('noteCorrected', { mark: MARK.edited })}</p>}
       {drafts.some(({ day }) => day.relation === 'same') && <p className='hdsfc-note'>{words.say('noteSame', { mark: MARK.same })}</p>}
       {drafts.some(({ day }) => day.relation === 'differs') && <p className='hdsfc-note'>{words.say('noteDiffers', { mark: MARK.differs })}</p>}
+      {words.curated && days.some(isCuratedDay) && <p className='hdsfc-note'>{words.say('noteCurated', { mark: CURATED_MARK })}</p>}
       {model.unplaced.length > 0 && <p className='hdsfc-note'>{unplacedText(model, words)}</p>}
       {interactive && <span ref={end} tabIndex={-1} className='hdsfc-end' />}
     </div>
@@ -304,6 +322,7 @@ function DayCell ({ day, representationId, words }: { day: ChartDay; representat
           <TextLine text={MARK.draft + marks()} className='hdsfc-state' />
         </span>
       )}
+      {words.curated && isCuratedDay(day) && <TextLine text={CURATED_MARK} className='hdsfc-state hdsfc-curated' />}
     </span>
   );
 }
@@ -398,6 +417,11 @@ function layerText (layer: ChartLayer, words: Words): string {
 
 /** A day as it is spoken: everything that is drawn, and that nothing is when nothing is; a draft says it is not saved. */
 function dayText (day: ChartDay, words: Words): string {
+  const said = draftText(day, words);
+  return words.curated && isCuratedDay(day) ? [said, words.say('curatedBy')].filter(Boolean).join(', ') : said;
+}
+
+function draftText (day: ChartDay, words: Words): string {
   const recorded = layerText(day, words);
   // a count alone is written on a day with no record
   const record = day.events.length === 0 ? [words.say('nothing'), recorded].filter(Boolean).join(', ') : recorded;
