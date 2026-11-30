@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Lint toolchain: eslint 10 and neostandard 0.14.1, with typescript-eslint 8.74 (dev only, no code change).
+
 ## [0.21.0] - 2026-11-30
 
 ### Added
