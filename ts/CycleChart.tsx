@@ -58,9 +58,18 @@ export interface CycleChartProps<T extends ChartEvent = ChartEvent> {
 /** The mark of a day a contact corrected (`markCurated`). */
 export const CURATED_MARK = '✱';
 
-/** Whether a contact corrected one of the day's records (`clientData.hdsCuration`, data-model 4.59.0). */
+/**
+ * Whether a contact corrected one of the day's records (`clientData.hdsCuration`, data-model 4.59.0): a `correct`, or an
+ * activity this version does not know that changed a field. A delegate's `confirm` (4.63.0: confirmed before it was
+ * written, nothing changed) is not a correction.
+ */
 export function isCuratedDay (day: { events: ReadonlyArray<{ clientData?: { [key: string]: unknown } | null }> }): boolean {
-  return day.events.some(e => e.clientData?.hdsCuration != null);
+  return day.events.some(e => {
+    const c = e.clientData?.hdsCuration as { activity?: unknown; changed?: unknown } | null | undefined;
+    if (c == null || typeof c !== 'object') return false;
+    if (c.activity === 'correct') return true;
+    return c.activity !== 'confirm' && Array.isArray(c.changed) && c.changed.length > 0;
+  });
 }
 
 interface Words {

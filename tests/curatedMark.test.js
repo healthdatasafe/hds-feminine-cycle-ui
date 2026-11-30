@@ -23,6 +23,19 @@ test('isCuratedDay: a day with a record a contact corrected', () => {
   assert.equal(isCuratedDay(days.find(d => d.date === '2026-03-03')), false);
 });
 
+test('a delegate\'s confirm (data-model 4.63.0) is not a correction; an unknown activity is one only when it changed a field', () => {
+  const day = (hdsCuration) => ({ events: [{ clientData: { hdsCuration } }] });
+  assert.equal(isCuratedDay(day({ activity: 'confirm', role: 'other', appliedBy: 'curator', changed: [] })), false);
+  assert.equal(isCuratedDay(day({ activity: 'correct', changed: ['content'] })), true);
+  assert.equal(isCuratedDay(day({ activity: 'amend', changed: ['content'] })), true);
+  assert.equal(isCuratedDay(day({ activity: 'verify', changed: [] })), false);
+  assert.equal(isCuratedDay(day('x')), false);
+  const confirmed = buildCycleChart([...events.slice(0, 1), ev('body-vulva-bleeding', '2026-03-02', 0.35, { clientData: { hdsCuration: { activity: 'confirm', role: 'other', appliedBy: 'curator', changed: [] } } })], rep, { dayOf, today: '2026-03-04' });
+  const h = renderToStaticMarkup(createElement(CycleChart, { model: confirmed, markCurated: true }));
+  assert.ok(!h.includes(CURATED_MARK));
+  assert.ok(!h.includes('corrected by your contact'));
+});
+
 test('off by default: no mark, nothing said, no note', () => {
   const h = html();
   assert.ok(!h.includes(CURATED_MARK));
