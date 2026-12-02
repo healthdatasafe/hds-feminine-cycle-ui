@@ -155,6 +155,7 @@ Notes:
 | Charted stamps (`chartedStampOf`, `stampChoices`) | ✅ shipped (v0.14) |
 | `<CycleChart>` / `buildCycleChart`, read-only, Creighton | ✅ shipped (v0.15) |
 | `<CycleChart>` draft rows, states of a draft, interactive days | ✅ shipped (v0.18) |
+| `<CycleChart>` `draftMarks: 'none'` (the host marks each day's state) | ✅ shipped (v0.22) |
 | `<CycleChart>` for methods that write the bleeding apart, or words per day | ⏳ later (`canChart` is false) |
 | Marquette Low / High / Peak levels, Chart Neo mucus fields | ⏳ to confirm with the experts |
 | `cycleGrid` row container | ⏳ deferred (lives in `hds-react-timeline`) |
@@ -191,7 +192,8 @@ The script uses no React/JSDOM — it emits SVG markup directly. If you change `
 - no word of it is a verdict;
 - a draft (`draftRows`) never looks recorded, and a day written on the chart and not read is never an empty day
   (`tests/cycleChartDraft.test.js`); a day she can act on is a real `<button>`, in a native table, never `role=grid`;
-  the chart writes nothing.
+  the chart writes nothing. `draftMarks: 'none'` (a host that marks each day's state itself) leaves out the "?" and
+  the hatching of a settled day, never the dashed outline, "??" or "≠" (`tests/draftMarks.test.js`).
 
 `npm run build && npm run docs:chart` writes `docs/cycle-chart.html` (made-up records): look at it, and print it, after a change.
 

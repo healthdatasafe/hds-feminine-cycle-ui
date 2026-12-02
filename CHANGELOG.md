@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-02
+
+### Added
+- **`CycleChart` prop `draftMarks`** (`'default' | 'none'`, default `'default'`: no change) for a host that marks each
+  day's state itself, as Easy-Monitor's check screen does with CSS today (plan 148). With `'none'`: no "?" (not saved)
+  line under a draft, alone or under "≠" (nor the "…" / "✎" written after it), and a draft alone she settled
+  (`actionable`, no longer `toCheck`) has its stamp plain, not hatched (`data-stamp="plain"` on its cell,
+  `cycle-chart.css`). "??", "≠", "✓" and the dashed outline stay, and what is spoken is unchanged. The notes follow: the
+  dashed one no longer names "?" (new string `noteDraftDashed`, five languages), and "…" / "✎" are explained only when
+  drawn (beside "✓"). Test `draftMarks.test.js`.
+
 ## [0.21.1] - 2026-11-30
 
 ### Fixed
