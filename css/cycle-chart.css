@@ -71,6 +71,8 @@
   background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.6) 0 2px, transparent 2px 5px);
   pointer-events: none;
 }
+/* draftMarks 'none': a draft she settled has its stamp plain */
+.hdsfc-cell[data-draft][data-stamp="plain"] .hdsfc-stamp::after { display: none; }
 .hdsfc-state { font-weight: 700; }
 /* a day she can act on: the whole cell is the button */
 .hdsfc-act {

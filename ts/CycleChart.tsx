@@ -52,6 +52,14 @@ export interface CycleChartProps<T extends ChartEvent = ChartEvent> {
    * its own mark (with `renderDay` and `isCuratedDay`) leaves it off.
    */
   markCurated?: boolean;
+  /**
+   * The marks that say a day is a draft. `default` (default) draws them all. `none`, for a host that marks each day's
+   * state itself (a screen where every day is a draft): no "?" (not saved) under a draft, nor the "…" / "✎" written after
+   * it, and the stamp of a day she settled (`actionable`, no longer `toCheck`) drawn plain, not hatched. "??" (not read),
+   * "≠" (recorded otherwise), "✓" and the dashed outline stay; the notes under the chart follow what is drawn. What is
+   * spoken is the same.
+   */
+  draftMarks?: 'default' | 'none';
   className?: string;
 }
 
@@ -81,6 +89,8 @@ interface Words {
   letter: string;
   /** `markCurated`: a day a contact corrected is marked and said so */
   curated: boolean;
+  /** `draftMarks` is not `none`: a draft's "?" (and the "…" / "✎" after it) is drawn */
+  draftMarks: boolean;
 }
 
 function intlDate (date: string, style: 'long' | 'short', lang: string): string {
@@ -113,7 +123,8 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
       return label ? localize(label) : id;
     },
     letter: rep ? peakLetterOf(rep) : '',
-    curated: props.markCurated === true
+    curated: props.markCurated === true,
+    draftMarks: props.draftMarks !== 'none'
   };
   const id = useId();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -133,6 +144,10 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
   // "Next to check" goes through the days that are buttons and still to check
   const checkOptions = { actionable: (day: ChartDay<T>, cycle: ChartCycle<T>) => actionable(day, cycle) && stillToCheck(day, cycle), newestFirst };
   const isActionable = (day: ChartDay<T>, cycle: ChartCycle<T>): boolean => interactive && actionable(day, cycle);
+  // `draftMarks: 'none'`: a draft alone she settled (one she can act on, no longer to check) has its stamp plain
+  const plainStamp = (day: ChartDay<T>, cycle: ChartCycle<T>): boolean => !words.draftMarks && draftAlone(day) && actionable(day, cycle) && !stillToCheck(day, cycle);
+  // "…" and "✎" are written after the "?", and after the "✓", which stays
+  const stateMarkDrawn = (day: ChartDay<T>): boolean => words.draftMarks || day.relation === 'same';
   const toCheck = interactive ? daysToCheck(model, checkOptions) : [];
   const activate = (cycle: ChartCycle<T>, day: ChartDay<T>): void => {
     onActivateDay?.(cycle, day);
@@ -162,6 +177,7 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
           <CycleTable
             cycle={cycle} chartId={`${id}c${i}`} representationId={model.representationId} columns={columns} words={words} renderDay={renderDay}
             region={(el) => { regions.current[i] = el; }}
+            plainStamp={(day) => plainStamp(day, cycle)}
             cell={(day) => isActionable(day, cycle)
               ? {
                   selected: selected != null && selected.cycleId === cycle.id && selected.day === day.day,
@@ -181,10 +197,12 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
         <p className='hdsfc-note'>{words.say('noteOtherMethod', { mark: OTHER_METHOD, methods: otherMethods.map(id => id ? words.method(id) : words.say('methodNone')).join(', ') })}</p>
       )}
       {unlistedStamps.length > 0 && <p className='hdsfc-note'>{words.say('noteUnlistedStamp', { mark: UNLISTED_STAMP, stamps: unlistedStamps.join(', ') })}</p>}
-      {drafts.some(({ day, draft }) => draft.state !== 'unread' && day.relation !== 'same') && <p className='hdsfc-note'>{words.say('noteDraft', { mark: MARK.draft })}</p>}
+      {drafts.some(({ day, draft }) => draft.state !== 'unread' && day.relation !== 'same') && (
+        <p className='hdsfc-note'>{words.draftMarks ? words.say('noteDraft', { mark: MARK.draft }) : words.say('noteDraftDashed')}</p>
+      )}
       {drafts.some(({ draft }) => draft.state === 'unread') && <p className='hdsfc-note'>{words.say('noteUnread', { mark: MARK.unread })}</p>}
-      {drafts.some(({ draft }) => draft.state === 'incomplete') && <p className='hdsfc-note'>{words.say('notePartNotRead', { mark: MARK.incomplete })}</p>}
-      {drafts.some(({ draft }) => draft.state === 'edited') && <p className='hdsfc-note'>{words.say('noteCorrected', { mark: MARK.edited })}</p>}
+      {drafts.some(({ day, draft }) => draft.state === 'incomplete' && stateMarkDrawn(day)) && <p className='hdsfc-note'>{words.say('notePartNotRead', { mark: MARK.incomplete })}</p>}
+      {drafts.some(({ day, draft }) => draft.state === 'edited' && stateMarkDrawn(day)) && <p className='hdsfc-note'>{words.say('noteCorrected', { mark: MARK.edited })}</p>}
       {drafts.some(({ day }) => day.relation === 'same') && <p className='hdsfc-note'>{words.say('noteSame', { mark: MARK.same })}</p>}
       {drafts.some(({ day }) => day.relation === 'differs') && <p className='hdsfc-note'>{words.say('noteDiffers', { mark: MARK.differs })}</p>}
       {words.curated && days.some(isCuratedDay) && <p className='hdsfc-note'>{words.say('noteCurated', { mark: CURATED_MARK })}</p>}
@@ -220,7 +238,7 @@ interface CellAction {
   ref: (el: HTMLButtonElement | null) => void;
 }
 
-function CycleTable<T extends ChartEvent> ({ cycle, chartId, representationId, columns, words, renderDay, region, cell }: {
+function CycleTable<T extends ChartEvent> ({ cycle, chartId, representationId, columns, words, renderDay, region, plainStamp, cell }: {
   cycle: ChartCycle<T>;
   chartId: string;
   representationId: string;
@@ -228,6 +246,7 @@ function CycleTable<T extends ChartEvent> ({ cycle, chartId, representationId, c
   words: Words;
   renderDay?: CycleChartProps<T>['renderDay'];
   region: (el: HTMLElement | null) => void;
+  plainStamp: (day: ChartDay<T>) => boolean;
   cell: (day: ChartDay<T>) => CellAction | null;
 }): React.JSX.Element {
   const id = chartId;
@@ -268,6 +287,7 @@ function CycleTable<T extends ChartEvent> ({ cycle, chartId, representationId, c
                   <td
                     key={day.day} headers={`${id}d${day.day}`} className='hdsfc-cell' data-peak={draftAlone(day) ? day.draft?.peak : day.peak}
                     data-draft={draftAlone(day) ? day.draft?.state : undefined} data-relation={day.relation}
+                    data-stamp={plainStamp(day) ? 'plain' : undefined}
                   >
                     {action
                       ? (
@@ -305,7 +325,7 @@ const draftAlone = (day: ChartDay): boolean => day.draft != null && day.events.l
 /**
  * What is seen of a day: the mark line, the stamp (its code is written under it, not on it), then the record as text. A
  * draft alone is drawn the same way in a dashed cell, its stamp hatched, with "?"; beside a record, the record is drawn and
- * the draft written under "≠", or "✓" when it says the same.
+ * the draft written under "≠", or "✓" when it says the same. `draftMarks: 'none'` leaves out the "?" lines.
  */
 function DayCell ({ day, representationId, words }: { day: ChartDay; representationId: string; words: Words }): React.JSX.Element {
   const draft = day.draft;
@@ -321,14 +341,14 @@ function DayCell ({ day, representationId, words }: { day: ChartDay; representat
       <LayerLines layer={drawn} words={words} />
       {draft?.state === 'unread' && alone && <TextLine text={MARK.unread} className='hdsfc-state' />}
       {draft?.state === 'unread' && !alone && <span className='hdsfc-draft-part'><TextLine text={MARK.unread} className='hdsfc-state' /></span>}
-      {draft && draft.state !== 'unread' && alone && <TextLine text={MARK.draft + marks()} className='hdsfc-state' />}
+      {draft && draft.state !== 'unread' && alone && words.draftMarks && <TextLine text={MARK.draft + marks()} className='hdsfc-state' />}
       {day.relation === 'same' && <TextLine text={MARK.same + marks()} className='hdsfc-state' />}
       {draft && day.relation === 'differs' && (
         <span className='hdsfc-draft-part'>
           <TextLine text={MARK.differs} className='hdsfc-state' />
           {markOf(draft, words) && <TextLine text={markOf(draft, words)} className='hdsfc-mark' />}
           <LayerLines layer={draft} words={words} />
-          <TextLine text={MARK.draft + marks()} className='hdsfc-state' />
+          {words.draftMarks && <TextLine text={MARK.draft + marks()} className='hdsfc-state' />}
         </span>
       )}
       {words.curated && isCuratedDay(day) && <TextLine text={CURATED_MARK} className='hdsfc-state hdsfc-curated' />}

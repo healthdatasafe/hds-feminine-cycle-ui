@@ -85,12 +85,17 @@ const model = buildCycleChart(recordedEvents, registry.get('creighton'), {
   actionable={(day) => day.draft != null}            // optional: the days that are buttons (default: isDayToCheck)
   toCheck={(day) => !settled.has(day.day)}           // optional: of those, the ones "Next to check" counts (default: actionable)
   selected={shown} rowNote={(cycle) => <RowConfirm cycle={cycle} />}
+  draftMarks='none'                                  // optional: the host marks each day's state itself (default: 'default')
 />
 ```
 
 A draft is drawn in a dashed cell, its stamp hatched, with "?" (never as a record); a day written on the chart and not
 read is "??", never an empty day; beside a record a draft is "✓" when it says the same, else written under "≠". The chart
 writes nothing: the host shows the day (`nextToCheck`, `daysToCheck`) and asks.
+
+`draftMarks='none'` is for a host that draws each day's state itself (a screen where every day is a draft): no "?" under
+a draft (nor the "…" / "✎" after it), and a day she settled (`actionable`, no longer `toCheck`) has its stamp plain, not
+hatched. "??", "≠", "✓" and the dashed outline stay, the notes under the chart follow, and what is spoken is unchanged.
 
 ## What's in here
 
