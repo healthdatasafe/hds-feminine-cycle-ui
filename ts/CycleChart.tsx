@@ -2,6 +2,7 @@ import { useId, useRef } from 'react';
 import { registry } from './registry.ts';
 import { RepresentationCell } from './RepresentationCell.tsx';
 import { fittedFontSize } from './cellA11y.ts';
+import { withStamp } from './chartStamp.ts';
 import { daysToCheck, isDayToCheck, nextToCheck, peakLetterOf, type ChartBleeding, type ChartCode, type ChartCycle, type ChartDay, type ChartEvent, type ChartLayer, type CycleChartModel, type UnplacedReason } from './buildCycleChart.ts';
 import { CYCLE_CHART_STRINGS, fillText, textIn, type CycleChartStringKey, type CycleChartStrings } from './cycleChartStrings.ts';
 import type { I18nText } from './types.ts';
@@ -197,7 +198,7 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
         <p className='hdsfc-note'>{words.say('noteOtherMethod', { mark: OTHER_METHOD, methods: otherMethods.map(id => id ? words.method(id) : words.say('methodNone')).join(', ') })}</p>
       )}
       {unlistedStamps.length > 0 && <p className='hdsfc-note'>{words.say('noteUnlistedStamp', { mark: UNLISTED_STAMP, stamps: unlistedStamps.join(', ') })}</p>}
-      {drafts.some(({ day, draft }) => draft.state !== 'unread' && day.relation !== 'same') && (
+      {drafts.some(({ day, draft }) => draft.state !== 'unread' && (day.relation !== 'same' || day.newStamp === true)) && (
         <p className='hdsfc-note'>{words.draftMarks ? words.say('noteDraft', { mark: MARK.draft }) : words.say('noteDraftDashed')}</p>
       )}
       {drafts.some(({ draft }) => draft.state === 'unread') && <p className='hdsfc-note'>{words.say('noteUnread', { mark: MARK.unread })}</p>}
@@ -343,15 +344,39 @@ function DayCell ({ day, representationId, words }: { day: ChartDay; representat
       {draft?.state === 'unread' && !alone && <span className='hdsfc-draft-part'><TextLine text={MARK.unread} className='hdsfc-state' /></span>}
       {draft && draft.state !== 'unread' && alone && words.draftMarks && <TextLine text={MARK.draft + marks()} className='hdsfc-state' />}
       {day.relation === 'same' && <TextLine text={MARK.same + marks()} className='hdsfc-state' />}
+      {/* 0.23.0: a stamp the draft adds to the same record, its swatch and name, not saved */}
+      {draft?.stamp && day.relation === 'same' && day.newStamp && (
+        <span className='hdsfc-draft-part'>
+          <DraftStamp stampId={draft.stamp.id} representationId={representationId} />
+          <StampName lines={wordLines(words.localize(draft.stamp.label))} />
+          {words.draftMarks && <TextLine text={MARK.draft} className='hdsfc-state' />}
+        </span>
+      )}
       {draft && day.relation === 'differs' && (
         <span className='hdsfc-draft-part'>
           <TextLine text={MARK.differs} className='hdsfc-state' />
+          {draft.stamp && <DraftStamp stampId={draft.stamp.id} representationId={representationId} />}
           {markOf(draft, words) && <TextLine text={markOf(draft, words)} className='hdsfc-mark' />}
           <LayerLines layer={draft} words={words} />
           {words.draftMarks && <TextLine text={MARK.draft + marks()} className='hdsfc-state' />}
         </span>
       )}
       {words.curated && isCuratedDay(day) && <TextLine text={CURATED_MARK} className='hdsfc-state hdsfc-curated' />}
+    </span>
+  );
+}
+
+/**
+ * A draft's stamp beside her record (0.23.0): the stamp alone, as the picker draws it, smaller than the day's own, so she
+ * sees the colour read and not only its name.
+ */
+function DraftStamp ({ stampId, representationId }: { stampId: string; representationId: string }): React.JSX.Element | null {
+  const rep = registry.get(representationId);
+  const stamp = rep?.spec.stamps?.[stampId];
+  if (rep == null || stamp == null) return null;
+  return (
+    <span className='hdsfc-draft-stamp' data-stamp-id={stampId}>
+      <RepresentationCell representationId={representationId} input={withStamp({}, { id: stampId, stamp }, rep)} size={20} />
     </span>
   );
 }
@@ -458,6 +483,7 @@ function draftText (day: ChartDay, words: Words): string {
   if (draft == null) return record;
   if (draft.state === 'unread') return day.events.length > 0 ? words.say('recordedUnread', { record }) : words.say('unread');
   const state = [...(draft.state === 'incomplete' ? [words.say('partNotRead')] : []), ...(draft.state === 'edited' ? [words.say('corrected')] : [])];
+  if (day.relation === 'same' && day.newStamp && draft.stamp) return [words.say('sameNewStamp', { record, stamp: words.localize(draft.stamp.label) }), ...state].join(', ');
   if (day.relation === 'same') return [words.say('same', { record }), ...state].join(', ');
   const read = [layerText(draft, words) || words.say('draftEmpty'), ...state].join(', ');
   if (day.relation === 'differs') return words.say('differs', { record, draft: read });

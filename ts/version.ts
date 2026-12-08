@@ -4,4 +4,4 @@
  * `ts/` directly and `package.json` is outside `rootDir`. `tests/version.test.js` fails when it drifts from
  * `package.json`, so bump both together.
  */
-export const PACKAGE_VERSION = '0.22.0';
+export const PACKAGE_VERSION = '0.23.0';
