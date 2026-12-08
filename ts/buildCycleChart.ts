@@ -120,8 +120,16 @@ export interface ChartDay<T extends ChartEvent = ChartEvent> extends ChartLayer<
   /** Missing in a draft row whose first day is not answered. */
   date?: string;
   draft?: ChartDraft<T>;
-  /** A draft (not `unread`) on a day with records: it says the same as them, or not (key, code, annotations, peak, stamp). */
+  /**
+   * A draft (not `unread`) on a day with records: it says the same as them, or not (key, code, annotations, peak; the
+   * stamps only when both hold one, 0.23.0).
+   */
   relation?: 'same' | 'differs';
+  /**
+   * 0.23.0: with `relation`, the draft holds a stamp (listed or not) and her records hold none: a stamp a contact proposes
+   * (data-model 4.78.0). It never makes the day `differs`, and the day stays to check (`isDayToCheck`).
+   */
+  newStamp?: true;
 }
 
 export interface ChartCycle<T extends ChartEvent = ChartEvent> {
@@ -150,9 +158,12 @@ export interface CycleChartModel<T extends ChartEvent = ChartEvent> {
   unplaced: Array<{ reason: UnplacedReason; event: T }>;
 }
 
-/** A day she can act on, by default: a draft, unless it says the same as what she recorded. */
+/**
+ * A day she can act on, by default: a draft, unless it says the same as what she recorded; 0.23.0: a draft that says the
+ * same and adds a stamp (`newStamp`) is still to check.
+ */
 export function isDayToCheck (day: ChartDay): boolean {
-  return day.draft != null && day.relation !== 'same';
+  return day.draft != null && (day.relation !== 'same' || day.newStamp === true);
 }
 
 export interface DaysToCheckOptions<T extends ChartEvent = ChartEvent> {
@@ -315,7 +326,10 @@ function draftCycle<T extends ChartEvent> (row: ChartDraftRow<T>, n: number, byD
     const given = drafts.get(day);
     if (given) {
       out.draft = { ...layerOf(given.state === 'unread' ? [] : given.events, rep), state: given.state, ...(given.ref !== undefined ? { ref: given.ref } : {}) };
-      if (given.state !== 'unread' && recorded.length > 0) out.relation = sameLayer(out, out.draft) ? 'same' : 'differs';
+      if (given.state !== 'unread' && recorded.length > 0) {
+        out.relation = sameLayer(out, out.draft) ? 'same' : 'differs';
+        if (holdsStamp(out.draft) && !holdsStamp(out)) out.newStamp = true;
+      }
     }
     days.push(out);
   }
@@ -340,15 +354,24 @@ function draftCycle<T extends ChartEvent> (row: ChartDraftRow<T>, n: number, byD
   };
 }
 
-/** The same record: the codes with their frequency, the bleeding, a recorded peak, the stamps, the other methods. */
+/** A stamp of the chart's method is charted on it, listed in its spec or not. */
+function holdsStamp (l: ChartLayer): boolean {
+  return l.stamp != null || l.unlistedStamps.length > 0;
+}
+
+/**
+ * The same record: the codes with their frequency, the bleeding, a recorded peak, the other methods; the stamps only when
+ * both hold one (0.23.0): a stamp on one side alone is not a difference (a contact proposes a stamp on a day she recorded
+ * without one, data-model 4.78.0; she charted a stamp the draft did not read).
+ */
 function sameLayer (a: ChartLayer, b: ChartLayer): boolean {
+  const stamps = holdsStamp(a) && holdsStamp(b);
   const key = (l: ChartLayer): string => JSON.stringify([
     l.code ? [l.code.code, l.code.frequency ?? ''] : null,
     l.otherCodes.map(c => `${c.code} ${c.frequency ?? ''}`).sort(),
     l.bleeding.map(b => b.none ? '-' : b.letter ?? '?').sort(),
     l.events.some(e => e.streamIds?.includes(RECORDED_PEAK_ITEM)),
-    l.stamp?.id ?? null,
-    [...l.unlistedStamps].sort(),
+    stamps ? [l.stamp?.id ?? null, [...l.unlistedStamps].sort()] : null,
     [...l.otherMethods].sort()
   ]);
   return key(a) === key(b);

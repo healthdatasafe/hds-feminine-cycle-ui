@@ -73,6 +73,9 @@
 }
 /* draftMarks 'none': a draft she settled has its stamp plain */
 .hdsfc-cell[data-draft][data-stamp="plain"] .hdsfc-stamp::after { display: none; }
+/* a draft's stamp beside her record: the colour read, smaller than the day's own */
+.hdsfc-draft-stamp { display: block; width: 60%; margin: 1px auto; aspect-ratio: 1; }
+.hdsfc-draft-stamp svg { display: block; width: 100%; height: auto; }
 .hdsfc-state { font-weight: 700; }
 /* a day she can act on: the whole cell is the button */
 .hdsfc-act {
@@ -120,5 +123,5 @@
   .hdsfc-number { font-size: 6pt; }
   .hdsfc-day, .hdsfc-note { color: #000; }
   .hdsfc-note { font-size: 8pt; }
-  .hdsfc-stamp svg { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .hdsfc-stamp svg, .hdsfc-draft-stamp svg { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

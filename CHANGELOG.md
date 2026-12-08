@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-08
+
+### Changed
+- **A proposed stamp alone never turns a day she already has into a differing one** (data-model 4.78.0, plan 128 D97):
+  a draft and her records are compared on their stamps only when both hold one (listed or not). A day whose draft adds a
+  stamp her records hold none of gets `ChartDay.newStamp: true`: still `same` when everything else is, and still to
+  check (`isDayToCheck`), so a stamp a contact proposes is never dropped from "Next to check". The release order of
+  data-model 4.78.0 needs this version or later before a contact writes a stamp.
+
+### Added
+- **The draft's stamp is seen as a swatch beside her record**: under "≠", and under "✓" on a `newStamp` day, the stamp
+  alone (`.hdsfc-draft-stamp`, `data-stamp-id`, as `stampChoices` draws it) above its name, so she sees the colour read
+  and not only its name. Spoken: new string `sameNewStamp` (five languages). Test `draftStamp.test.js`.
+
 ## [0.22.0] - 2026-12-02
 
 ### Added
