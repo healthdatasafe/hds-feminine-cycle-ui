@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-10
+
+### Changed
+- **Marquette's monitor item is `fertility-monitor-reading`** (`chart.monitorItem`), data-model's fertility monitor
+  reading: a string `low` | `high` | `peak` (`fertility/monitor-reading-v1`), any monitor, the device in
+  `clientData.hdsInstrument`; a missed test writes nothing. It replaces `fertility-monitor-lh-marquette`
+  (`ratio/generic` 0 / 1 / 2), which no data-model release ever shipped. Hosts name the readings with the model's
+  option labels (Low / High / Peak) and show no monitor row while their loaded model does not know the item.
+  Published by data-model 4.85.0.
+- `docs/methods/marquette.md`: the mucus levels `L` / `H` / `P` ship in data-model 4.85.0 (read-only options of
+  Marquette model v4); this spec still draws 1 to 8 only.
+
 ## [0.23.0] - 2026-12-08
 
 ### Changed
