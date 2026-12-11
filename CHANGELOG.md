@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Security
+- Dev dependency `brace-expansion` updated within its ranges (1.1.22, 5.1.4).
+
 ## [0.25.0] - 2026-12-11
 
 ### Added
