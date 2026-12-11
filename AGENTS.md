@@ -42,7 +42,7 @@ import {
   CycleChart,                // React component: that model as a table (needs cycle-chart.css); a draft beside it, onActivateDay
   daysToCheck, nextToCheck, isDayToCheck, // pure: the draft days to check, in the order drawn
   INTERCOURSE_ITEM, INTERCOURSE_LETTER,   // the item the chart writes "I" for (0.25.0)
-  CYCLE_CHART_STRINGS,       // its words, { en, fr }, each replaceable by the host
+  CYCLE_CHART_STRINGS,       // its words, { en, fr, es, it, pt-BR }, each replaceable by the host
   registry,                  // built-in + user-extensible registrations
   samplePreviewEvents,       // shared 7-day fixture for previews
   femmSpec, billingsSpec, creightonSpec, miraSpec,
