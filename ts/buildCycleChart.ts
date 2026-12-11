@@ -13,6 +13,17 @@ import { peakNotation, RECORDED_PEAK_ITEM } from './peakNotation.ts';
 /** The data-model item that opens a cycle: its first day of full bleeding. */
 export const CYCLE_START_ITEM = 'fertility-cycles-start';
 
+/**
+ * 0.25.0: the data-model item of intercourse (`reproductive-sexuality/detailed`): the chart writes its letter on the day,
+ * whatever its content says of protection (the paper chart's "I" never says it).
+ */
+export const INTERCOURSE_ITEM = 'fertility-sexual-activity';
+
+/** The letter the chart writes on a day with intercourse. */
+export const INTERCOURSE_LETTER = 'I';
+
+const isIntercourse = (event: ChartEvent): boolean => event.streamIds?.includes(INTERCOURSE_ITEM) ?? false;
+
 /** An event the chart reads. `clientData.hdsBasis: 'predicted'` marks one an app predicted: it is never charted. */
 export interface ChartEvent extends HdsEventLike {
   id?: string;
@@ -104,6 +115,8 @@ export interface ChartLayer<T extends ChartEvent = ChartEvent> {
   peak?: 'recorded' | 'computed';
   /** The method's count after the peak. */
   count?: number;
+  /** 0.25.0: intercourse is recorded on it (`INTERCOURSE_ITEM`), written `INTERCOURSE_LETTER` after the codes. */
+  intercourse?: true;
   /** What the host gave for the day, oldest first: the events the chart reads. */
   events: T[];
 }
@@ -122,7 +135,8 @@ export interface ChartDay<T extends ChartEvent = ChartEvent> extends ChartLayer<
   draft?: ChartDraft<T>;
   /**
    * A draft (not `unread`) on a day with records: it says the same as them, or not (key, code, annotations, peak; the
-   * stamps only when both hold one, 0.23.0).
+   * stamps only when both hold one, 0.23.0). 0.25.0: intercourse is never compared, and a day whose records are
+   * intercourse alone has no relation (its draft is drawn as on a day with nothing recorded).
    */
   relation?: 'same' | 'differs';
   /**
@@ -130,6 +144,11 @@ export interface ChartDay<T extends ChartEvent = ChartEvent> extends ChartLayer<
    * (data-model 4.78.0). It never makes the day `differs`, and the day stays to check (`isDayToCheck`).
    */
   newStamp?: true;
+  /**
+   * 0.25.0: with `relation`, the draft holds intercourse and her records do not (plan 128 D118). It never makes the day
+   * `differs`, and the day stays to check (`isDayToCheck`).
+   */
+  newIntercourse?: true;
 }
 
 export interface ChartCycle<T extends ChartEvent = ChartEvent> {
@@ -160,10 +179,10 @@ export interface CycleChartModel<T extends ChartEvent = ChartEvent> {
 
 /**
  * A day she can act on, by default: a draft, unless it says the same as what she recorded; 0.23.0: a draft that says the
- * same and adds a stamp (`newStamp`) is still to check.
+ * same and adds a stamp (`newStamp`) is still to check; 0.25.0: or adds intercourse (`newIntercourse`).
  */
 export function isDayToCheck (day: ChartDay): boolean {
-  return day.draft != null && (day.relation !== 'same' || day.newStamp === true);
+  return day.draft != null && (day.relation !== 'same' || day.newStamp === true || day.newIntercourse === true);
 }
 
 export interface DaysToCheckOptions<T extends ChartEvent = ChartEvent> {
@@ -233,7 +252,7 @@ export function buildCycleChart<T extends ChartEvent> (events: T[], rep: Represe
   const today = indexOfDay(opts.today);
   if (today == null) throw new Error('buildCycleChart: today must be YYYY-MM-DD');
 
-  const charted = new Set([...rep.spec.consumes.map(c => c.itemKey), RECORDED_PEAK_ITEM, CHART_STAMP_ITEM]);
+  const charted = new Set([...rep.spec.consumes.map(c => c.itemKey), RECORDED_PEAK_ITEM, CHART_STAMP_ITEM, INTERCOURSE_ITEM]);
   const unplaced: CycleChartModel<T>['unplaced'] = [];
   const byDay = new Map<number, T[]>();
   const startDays = new Set<number>();
@@ -326,9 +345,11 @@ function draftCycle<T extends ChartEvent> (row: ChartDraftRow<T>, n: number, byD
     const given = drafts.get(day);
     if (given) {
       out.draft = { ...layerOf(given.state === 'unread' ? [] : given.events, rep), state: given.state, ...(given.ref !== undefined ? { ref: given.ref } : {}) };
-      if (given.state !== 'unread' && recorded.length > 0) {
+      // her intercourse alone is not a record to compare the draft with
+      if (given.state !== 'unread' && recorded.some(e => !isIntercourse(e))) {
         out.relation = sameLayer(out, out.draft) ? 'same' : 'differs';
         if (holdsStamp(out.draft) && !holdsStamp(out)) out.newStamp = true;
+        if (out.draft.intercourse && !out.intercourse) out.newIntercourse = true;
       }
     }
     days.push(out);
@@ -362,7 +383,8 @@ function holdsStamp (l: ChartLayer): boolean {
 /**
  * The same record: the codes with their frequency, the bleeding, a recorded peak, the other methods; the stamps only when
  * both hold one (0.23.0): a stamp on one side alone is not a difference (a contact proposes a stamp on a day she recorded
- * without one, data-model 4.78.0; she charted a stamp the draft did not read).
+ * without one, data-model 4.78.0; she charted a stamp the draft did not read). 0.25.0: intercourse is not compared
+ * (`newIntercourse` says the draft adds it).
  */
 function sameLayer (a: ChartLayer, b: ChartLayer): boolean {
   const stamps = holdsStamp(a) && holdsStamp(b);
@@ -381,7 +403,7 @@ function dayOfEvents<T extends ChartEvent> (day: number, date: string, events: T
   return { day, date, ...layerOf(events, rep) };
 }
 
-/** What a day's events write: the stamp, the codes, the bleeding, the stamps charted, the other methods. */
+/** What a day's events write: the stamp, the codes, the bleeding, intercourse, the stamps charted, the other methods. */
 function layerOf<T extends ChartEvent> (events: T[], rep: Representation): ChartLayer<T> {
   const out: ChartLayer<T> = { otherCodes: [], bleeding: [], unlistedStamps: [], otherMethods: [], events };
   if (events.length === 0) return out;
@@ -402,7 +424,9 @@ function layerOf<T extends ChartEvent> (events: T[], rep: Representation): Chart
   };
   for (const event of events) {
     const eventRoles = new Set(event.streamIds.map(s => roles.get(s)));
-    if (event.streamIds.includes(CHART_STAMP_ITEM)) {
+    if (isIntercourse(event)) {
+      out.intercourse = true;
+    } else if (event.streamIds.includes(CHART_STAMP_ITEM)) {
       // charted in another method, or a stamp this one's spec does not list: not drawn, and said
       const { method, stamp } = event.content ?? {};
       if (method !== methodId) other(method);

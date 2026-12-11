@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-11
+
+### Added
+- **The Creighton "I" (intercourse) on the chart** (plan 128 D118): `buildCycleChart` reads `fertility-sexual-activity`
+  (`INTERCOURSE_ITEM`, data-model `reproductive-sexuality/detailed`, any content: the chart's letter never says
+  protection) and sets `ChartLayer.intercourse`. `<CycleChart>` writes `INTERCOURSE_LETTER` ("I") after the codes, says
+  "intercourse" with the day (new strings `intercourse`, `noteIntercourse`, `sameNew`, five languages) and explains it under
+  the chart. Her I records outside the rows are counted in `unplaced`, as any record the chart reads.
+- **A proposed I** (the Reader proposes one as a part of a box, data-model 4.86.0): it is never compared, so it never makes
+  a day she has differ. `ChartDay.newIntercourse: true` on a day with `relation` whose draft holds an I her records do
+  not, as `newStamp`: still `same` when everything else is, and still to check (`isDayToCheck`). Under "✓" the draft's I is
+  drawn as a draft part (with the stamp's swatch when `newStamp` too), under "≠" with the draft.
+- **A day whose records are an I alone has no `relation`**: its draft is drawn as on a day with nothing recorded (the
+  dashed cell, `data-draft`), her I in it, and it is said as "recorded intercourse, draft …".
+- Test `intercourse.test.js`.
+
 ## [0.24.0] - 2026-12-10
 
 ### Changed
