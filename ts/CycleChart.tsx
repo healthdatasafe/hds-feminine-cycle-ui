@@ -3,7 +3,7 @@ import { registry } from './registry.ts';
 import { RepresentationCell } from './RepresentationCell.tsx';
 import { fittedFontSize } from './cellA11y.ts';
 import { withStamp } from './chartStamp.ts';
-import { daysToCheck, isDayToCheck, nextToCheck, peakLetterOf, type ChartBleeding, type ChartCode, type ChartCycle, type ChartDay, type ChartEvent, type ChartLayer, type CycleChartModel, type UnplacedReason } from './buildCycleChart.ts';
+import { daysToCheck, INTERCOURSE_ITEM, INTERCOURSE_LETTER, isDayToCheck, nextToCheck, peakLetterOf, type ChartBleeding, type ChartCode, type ChartCycle, type ChartDay, type ChartEvent, type ChartLayer, type CycleChartModel, type UnplacedReason } from './buildCycleChart.ts';
 import { CYCLE_CHART_STRINGS, fillText, textIn, type CycleChartStringKey, type CycleChartStrings } from './cycleChartStrings.ts';
 import type { I18nText } from './types.ts';
 
@@ -194,11 +194,12 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
       {layers.some(d => d.bleeding.some(b => !b.none && b.letter == null)) && <p className='hdsfc-note'>{words.say('noteNoLetter', { mark: NO_LETTER })}</p>}
       {layers.some(d => d.bleeding.some(b => b.none)) && <p className='hdsfc-note'>{words.say('noteNoBleeding', { mark: NO_BLEEDING })}</p>}
       {layers.some(d => d.otherCodes.length > 0) && <p className='hdsfc-note'>{words.say('noteOtherCodes')}</p>}
+      {layers.some(d => d.intercourse) && <p className='hdsfc-note'>{words.say('noteIntercourse', { mark: INTERCOURSE_LETTER })}</p>}
       {otherMethods.length > 0 && (
         <p className='hdsfc-note'>{words.say('noteOtherMethod', { mark: OTHER_METHOD, methods: otherMethods.map(id => id ? words.method(id) : words.say('methodNone')).join(', ') })}</p>
       )}
       {unlistedStamps.length > 0 && <p className='hdsfc-note'>{words.say('noteUnlistedStamp', { mark: UNLISTED_STAMP, stamps: unlistedStamps.join(', ') })}</p>}
-      {drafts.some(({ day, draft }) => draft.state !== 'unread' && (day.relation !== 'same' || day.newStamp === true)) && (
+      {drafts.some(({ day, draft }) => draft.state !== 'unread' && (day.relation !== 'same' || day.newStamp === true || day.newIntercourse === true)) && (
         <p className='hdsfc-note'>{words.draftMarks ? words.say('noteDraft', { mark: MARK.draft }) : words.say('noteDraftDashed')}</p>
       )}
       {drafts.some(({ draft }) => draft.state === 'unread') && <p className='hdsfc-note'>{words.say('noteUnread', { mark: MARK.unread })}</p>}
@@ -320,8 +321,11 @@ function dayHeader (day: ChartDay, words: Words): string {
 /** The marks of a draft: read and not saved; not read; part not read; corrected by her; the same as recorded; recorded otherwise. */
 const MARK = { draft: '?', unread: '??', incomplete: '…', edited: '✎', same: '✓', differs: '≠' } as const;
 
-/** A draft on a day with no record: the whole cell is the draft's. Beside a record, the record is drawn as it is. */
-const draftAlone = (day: ChartDay): boolean => day.draft != null && day.events.length === 0;
+/**
+ * A draft on a day with no record (0.25.0: or intercourse alone, drawn with it): the whole cell is the draft's. Beside a
+ * record, the record is drawn as it is.
+ */
+const draftAlone = (day: ChartDay): boolean => day.draft != null && day.events.every(e => e.streamIds?.includes(INTERCOURSE_ITEM));
 
 /**
  * What is seen of a day: the mark line, the stamp (its code is written under it, not on it), then the record as text. A
@@ -331,7 +335,8 @@ const draftAlone = (day: ChartDay): boolean => day.draft != null && day.events.l
 function DayCell ({ day, representationId, words }: { day: ChartDay; representationId: string; words: Words }): React.JSX.Element {
   const draft = day.draft;
   const alone = draftAlone(day);
-  const drawn: ChartLayer = draft && alone ? draft : day;
+  // 0.25.0: her intercourse alone is drawn in the draft's cell
+  const drawn: ChartLayer = draft && alone ? (day.intercourse && !draft.intercourse ? { ...draft, intercourse: true } : draft) : day;
   const marks = (): string => [draft?.state === 'incomplete' ? MARK.incomplete : '', draft?.state === 'edited' ? MARK.edited : ''].join('');
   return (
     <span aria-hidden='true' className='hdsfc-seen'>
@@ -344,11 +349,16 @@ function DayCell ({ day, representationId, words }: { day: ChartDay; representat
       {draft?.state === 'unread' && !alone && <span className='hdsfc-draft-part'><TextLine text={MARK.unread} className='hdsfc-state' /></span>}
       {draft && draft.state !== 'unread' && alone && words.draftMarks && <TextLine text={MARK.draft + marks()} className='hdsfc-state' />}
       {day.relation === 'same' && <TextLine text={MARK.same + marks()} className='hdsfc-state' />}
-      {/* 0.23.0: a stamp the draft adds to the same record, its swatch and name, not saved */}
-      {draft?.stamp && day.relation === 'same' && day.newStamp && (
+      {/* 0.23.0: a stamp the draft adds to the same record, its swatch and name, not saved; 0.25.0: and its intercourse */}
+      {draft && day.relation === 'same' && ((day.newStamp && draft.stamp) || day.newIntercourse) && (
         <span className='hdsfc-draft-part'>
-          <DraftStamp stampId={draft.stamp.id} representationId={representationId} />
-          <StampName lines={wordLines(words.localize(draft.stamp.label))} />
+          {day.newStamp && draft.stamp && (
+            <>
+              <DraftStamp stampId={draft.stamp.id} representationId={representationId} />
+              <StampName lines={wordLines(words.localize(draft.stamp.label))} />
+            </>
+          )}
+          {day.newIntercourse && <TextLine text={INTERCOURSE_LETTER} className='hdsfc-intercourse' />}
           {words.draftMarks && <TextLine text={MARK.draft} className='hdsfc-state' />}
         </span>
       )}
@@ -394,6 +404,8 @@ function LayerLines ({ layer, words }: { layer: ChartLayer; words: Words }): Rea
       {layer.bleeding.map((b, i) => <TextLine key={i} text={b.none ? NO_BLEEDING : b.letter ?? NO_LETTER} className='hdsfc-bleeding' />)}
       {layer.code && <CodeLines code={layer.code} />}
       {layer.otherCodes.map((c, i) => <CodeLines key={i} code={c} before='+' />)}
+      {/* 0.25.0: as on paper, the "I" after the codes */}
+      {layer.intercourse && <TextLine text={INTERCOURSE_LETTER} className='hdsfc-intercourse' />}
       {layer.unlistedStamps.length > 0 && <TextLine text={UNLISTED_STAMP} className='hdsfc-other' />}
       {layer.otherMethods.length > 0 && <TextLine text={OTHER_METHOD} className='hdsfc-other' />}
     </>
@@ -461,6 +473,7 @@ function layerText (layer: ChartLayer, words: Words): string {
   if (layer.code) parts.push(codeText(layer.code));
   for (const b of layer.bleeding) parts.push(bleedingText(b, words));
   for (const c of layer.otherCodes) parts.push(words.say('also', { code: codeText(c) }));
+  if (layer.intercourse) parts.push(words.say('intercourse'));
   if (layer.stamp) parts.push(words.say('stamp', { stamp: words.localize(layer.stamp.label) }));
   for (const stamp of layer.unlistedStamps) parts.push(words.say('stampUnlisted', { stamp }));
   if (layer.peak) parts.push(words.say(layer.peak === 'recorded' ? 'peak' : 'peakComputed'));
@@ -483,9 +496,15 @@ function draftText (day: ChartDay, words: Words): string {
   if (draft == null) return record;
   if (draft.state === 'unread') return day.events.length > 0 ? words.say('recordedUnread', { record }) : words.say('unread');
   const state = [...(draft.state === 'incomplete' ? [words.say('partNotRead')] : []), ...(draft.state === 'edited' ? [words.say('corrected')] : [])];
+  if (day.relation === 'same' && day.newIntercourse) {
+    // 0.25.0: what the draft adds to the same record
+    const added = [...(day.newStamp && draft.stamp ? [words.say('stamp', { stamp: words.localize(draft.stamp.label) })] : []), words.say('intercourse')];
+    return [words.say('sameNew', { record, draft: added.join(', ') }), ...state].join(', ');
+  }
   if (day.relation === 'same' && day.newStamp && draft.stamp) return [words.say('sameNewStamp', { record, stamp: words.localize(draft.stamp.label) }), ...state].join(', ');
   if (day.relation === 'same') return [words.say('same', { record }), ...state].join(', ');
   const read = [layerText(draft, words) || words.say('draftEmpty'), ...state].join(', ');
-  if (day.relation === 'differs') return words.say('differs', { record, draft: read });
+  // 0.25.0: a day whose records are intercourse alone (no relation) says them too
+  if (day.relation === 'differs' || day.events.length > 0) return words.say('differs', { record, draft: read });
   return words.say('draft', { draft: read });
 }

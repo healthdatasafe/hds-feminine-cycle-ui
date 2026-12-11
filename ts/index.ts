@@ -48,7 +48,7 @@ export { detectFertilityWindow } from './detectFertilityWindow.ts';
 export type { FertilityWindow } from './detectFertilityWindow.ts';
 export { peakNotation, RECORDED_PEAK_ITEM } from './peakNotation.ts';
 export type { PeakNotation, PeakNotationOptions } from './peakNotation.ts';
-export { buildCycleChart, canChart, peakLetterOf, CYCLE_START_ITEM, isDayToCheck, daysToCheck, nextToCheck } from './buildCycleChart.ts';
+export { buildCycleChart, canChart, peakLetterOf, CYCLE_START_ITEM, INTERCOURSE_ITEM, INTERCOURSE_LETTER, isDayToCheck, daysToCheck, nextToCheck } from './buildCycleChart.ts';
 export type {
   ChartEvent, ChartRow, CycleChartOptions, ChartCode, ChartBleeding, ChartLayer, ChartDay, ChartCycle, UnplacedReason, CycleChartModel,
   DraftState, ChartDraft, ChartDraftRow, DaysToCheckOptions
