@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
@@ -202,6 +202,94 @@ test('the next day to check, in the order drawn, after the one shown even when i
   assert.equal(nextToCheck(build(recorded, [{ id: 'r', startDate: '2026-03-04', days: [{ day: 1, events: [dCode('10KL', 'X1')], state: 'draft' }] }]), null), null);
   assert.equal(isDayToCheck({ draft: { state: 'unread' } }), true);
   assert.equal(isDayToCheck({ draft: { state: 'draft' }, relation: 'same' }), false);
+});
+
+describe('B-2026-12-14-27: a day two rows of the paper chart share, each with its own box', () => {
+  // row 1 of the page from 1 March, 10 days; row 2 from 9 March: 10 March is row 1's box 10 and row 2's box 2
+  const box = (row, over = {}) => ({ eventId: 'doc', attachmentId: 'att', page: 1, row, ...over });
+  const saved = (event, row, column, anchor = {}) => ({ ...event, clientData: { hdsSourceAnchor: { eventId: 'doc', attachmentId: 'att', page: 1, bbox: [1, 2, 3, 4], ...anchor }, hdsSourceGrid: { row, column } } });
+  const rowN = (over = {}) => ({ id: 'n', startDate: '2026-03-01', length: 10, box: box(1), days: [{ day: 10, events: [dCode('8C', 'X1')], state: 'draft' }], ...over });
+  const rowN1 = (over = {}) => ({ id: 'n1', startDate: '2026-03-09', length: 4, box: box(2), days: [{ day: 2, events: [dCode('10KL', 'X1')], state: 'draft' }], ...over });
+  const mine = saved(code('2026-03-10', '8C', 'X1'), 1, 10);
+  const theirs = saved(code('2026-03-10', '10KL', 'X1'), 2, 2);
+  const days = (events, rows = [rowN(), rowN1()]) => { const m = build(events, rows); return { m, n: m.cycles[0].days[9], n1: m.cycles[1].days[1] }; };
+
+  test('row N\'s box saved: row N+1\'s day shows its draft alone, row N\'s box under it, never "differs"', () => {
+    const { n, n1 } = days([mine]);
+    assert.deepEqual([n1.relation, n1.events, n1.otherCodes, n1.code, n1.otherRows.length], [undefined, [], [], undefined, 1]);
+    assert.deepEqual([n1.otherRows[0].cycleId, n1.otherRows[0].row, n1.otherRows[0].code, n1.otherRows[0].events], ['n', 1, { code: '8C', frequency: 'X1' }, [mine]]);
+    assert.equal(isDayToCheck(n1), true);
+    // row N's own box: the same, nothing of the other row on it
+    assert.deepEqual([n.relation, n.otherRows], ['same', undefined]);
+  });
+
+  test('both boxes saved: each row is the same as its own box and lists the other, also with different codes', () => {
+    const { n, n1 } = days([mine, theirs]);
+    assert.deepEqual([n.relation, n.code, n.otherRows.map(o => [o.cycleId, o.row, o.code.code])], ['same', { code: '8C', frequency: 'X1' }, [['n1', 2, '10KL']]]);
+    assert.deepEqual([n1.relation, n1.code, n1.otherRows.map(o => [o.cycleId, o.row, o.code.code])], ['same', { code: '10KL', frequency: 'X1' }, [['n', 1, '8C']]]);
+    assert.deepEqual([n.otherCodes, n1.otherCodes], [[], []]);
+  });
+
+  test('a record without an anchor, from another document or page, or from this row, is compared as before', () => {
+    const plain = code('2026-03-10', '2');
+    assert.equal(days([mine, plain]).n1.relation, 'differs');
+    assert.equal(days([mine, plain]).n1.otherRows.length, 1);
+    for (const anchor of [{ eventId: 'other' }, { attachmentId: 'att2' }, { page: 2 }]) {
+      const { n1 } = days([saved(code('2026-03-10', '8C', 'X1'), 1, 10, anchor)]);
+      assert.deepEqual([n1.relation, n1.otherRows], ['differs', undefined], JSON.stringify(anchor));
+    }
+    // this row's own box, saved otherwise than the draft
+    assert.deepEqual([days([saved(code('2026-03-10', '2'), 2, 2)]).n1.relation, days([saved(code('2026-03-10', '2'), 2, 2)]).n1.otherRows], ['differs', undefined]);
+  });
+
+  test('a column that is not the one the other row gives the day, or the other row undated or without a box: "differs" as before', () => {
+    // row N re-dated after its box was saved: the record's column is no longer the day's
+    assert.deepEqual([days([saved(code('2026-03-10', '8C', 'X1'), 1, 9)]).n1.relation, days([saved(code('2026-03-10', '8C', 'X1'), 1, 9)]).n1.otherRows], ['differs', undefined]);
+    const undated = build([mine], [rowN({ startDate: undefined }), rowN1()]).cycles[1].days[1];
+    assert.deepEqual([undated.relation, undated.otherRows], ['differs', undefined]);
+    const unboxed = build([mine], [rowN({ box: undefined }), rowN1()]).cycles[1].days[1];
+    assert.deepEqual([unboxed.relation, unboxed.otherRows], ['differs', undefined]);
+    // a column past the other row's length
+    const short = saved(code('2026-03-12', '8C', 'X1'), 1, 12);
+    assert.equal(build([short], [rowN(), rowN1({ days: [{ day: 4, events: [dCode('10KL', 'X1')], state: 'draft' }] })]).cycles[1].days[3].relation, 'differs');
+  });
+
+  test('without box, the model is the one before (regression)', () => {
+    const rows = [rowN({ box: undefined }), rowN1({ box: undefined })];
+    const m = build([mine, theirs], rows);
+    assert.equal(m.cycles.flatMap(c => c.days).some(d => Object.hasOwn(d, 'otherRows')), false);
+    assert.deepEqual([m.cycles[0].days[9].relation, m.cycles[1].days[1].relation], ['differs', 'differs']);
+    assert.deepEqual(m.cycles[1].days[1].otherCodes, [{ code: '8C', frequency: 'X1' }]);
+  });
+
+  test('the other row\'s recorded peak neither marks nor counts in this row', () => {
+    const peak = saved({ time: at('2026-03-10'), streamIds: ['fertility-cycles-peak-day'], type: 'x', content: null }, 1, 10);
+    const after = saved(code('2026-03-11', '0', 'AD'), 2, 3);
+    const m = build([mine, peak, after], [rowN(), rowN1()]);
+    assert.equal(m.cycles[0].days[9].peak, 'recorded');
+    assert.deepEqual(m.cycles[1].days.map(d => [d.peak, d.count]), [[undefined, undefined], [undefined, undefined], [undefined, undefined], [undefined, undefined]]);
+    assert.equal(m.cycles[1].days[1].otherRows[0].events.length, 2);
+  });
+
+  test('drawn under the cell with "↕", muted, explained under the chart; never "≠"; said with the other row\'s heading', () => {
+    const h = html(build([mine], [rowN(), rowN1()]));
+    const row2 = h.split('hdsfc-cycle').at(-1);
+    const cell = cells(row2)[1];
+    assert.match(cell.attrs, /data-draft="draft"/);
+    assert.doesNotMatch(cell.attrs, /data-relation/);
+    assert.match(cell.body, /class="hdsfc-other-row" data-other-row="1"/);
+    assert.deepEqual(seen(row2)[1], ['10KL', 'X1', '?', '↕', '8C', 'X1']);
+    assert.doesNotMatch(h, /≠/);
+    assert.ok(h.includes('↕: this day is also on another row of the paper chart; each row shows its own box.'));
+    assert.equal(heard(row2)[1], 'draft 10KL X1, not saved; also on Row 1, from March 1, 2026: 8C X1');
+    const fr = html(build([mine], [rowN(), rowN1()]), { lang: 'fr' });
+    assert.ok(fr.includes('↕ : ce jour figure aussi sur une autre ligne de la grille papier ; chaque ligne montre sa propre case.'));
+    assert.equal(heard(fr.split('hdsfc-cycle').at(-1))[1], 'brouillon 10KL X1, non enregistré; aussi sur Ligne 1, du 1 mars 2026 : 8C X1');
+    const css = readFileSync(new URL('../css/cycle-chart.css', import.meta.url), 'utf8');
+    assert.match(css, /\.hdsfc-other-row \{[^}]*--hdsfc-muted/);
+    // nothing of it without box
+    assert.doesNotMatch(html(build([mine], [rowN({ box: undefined }), rowN1({ box: undefined })])), /↕|hdsfc-other-row/);
+  });
 });
 
 test('every new word in every language the chart has, with its placeholders', () => {

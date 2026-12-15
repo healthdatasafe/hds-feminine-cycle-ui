@@ -78,8 +78,22 @@ export interface ChartDraftRow<T extends ChartEvent = ChartEvent> {
   length?: number;
   /** The host's, given back on the cycle. */
   ref?: unknown;
+  /**
+   * Where the row is on its paper chart (B-2026-12-14-27): the document, its attachment and page, the row's number on it.
+   * Given, a record she saved from another row's box of that page (`clientData.hdsSourceAnchor`, `hdsSourceGrid`) on a day
+   * the two rows share is drawn as that row's (`ChartDay.otherRows`), never compared with this row's draft.
+   */
+  box?: ChartRowBox;
   /** Its days with something read or seen, each once. Their events are shaped as records (`streamIds`, `type`, `content`). */
   days: Array<{ day: number; events: T[]; state: DraftState; ref?: unknown }>;
+}
+
+/** A draft row's place on its paper chart: its document event, attachment, page, and its row number there (`grid.row`). */
+export interface ChartRowBox {
+  eventId: string;
+  attachmentId: string;
+  page: number;
+  row: number;
 }
 
 /** A mucus code as recorded, in the chart's method. */
@@ -149,6 +163,13 @@ export interface ChartDay<T extends ChartEvent = ChartEvent> extends ChartLayer<
    * `differs`, and the day stays to check (`isDayToCheck`).
    */
   newIntercourse?: true;
+  /**
+   * B-2026-12-14-27: what she saved from another row's box of the same paper chart on this day (two rows of the chart
+   * overlap on it, each with a box of its own): one layer per row, `cycleId` its draft row's id and `row` its place among
+   * `draftRows` (from 1). Not part of the day's own layer: never compared with the draft, never a peak or a count of this
+   * row. Only on a draft row with `box`; missing when none.
+   */
+  otherRows?: Array<ChartLayer<T> & { cycleId: string; row: number }>;
 }
 
 export interface ChartCycle<T extends ChartEvent = ChartEvent> {
@@ -280,7 +301,8 @@ export function buildCycleChart<T extends ChartEvent> (events: T[], rep: Represe
   const placed = new Set<number>();
   if (opts.draftRows != null) {
     if (opts.rows != null) throw new Error('buildCycleChart: rows and draftRows, give one');
-    opts.draftRows.forEach((row, i) => cycles.push(draftCycle(row, i + 1, byDay, placed, rep, opts.computedPeak === true)));
+    const boxed = boxedRowsOf(opts.draftRows);
+    opts.draftRows.forEach((row, i) => cycles.push(draftCycle(row, i + 1, byDay, placed, rep, opts.computedPeak === true, boxed)));
   }
   for (const { id, title, start, end, open } of opts.draftRows != null ? [] : rowsOf(opts.rows, startDays, today)) {
     const days: Array<ChartDay<T>> = [];
@@ -325,8 +347,47 @@ function rowsOf (given: ChartRow[] | undefined, startDays: Set<number>, today: n
   });
 }
 
+/** A draft row with its box and its first day: the days its boxes are on. */
+interface BoxedRow { id: string; n: number; box: ChartRowBox; start: number; length: number }
+
+const isBox = (b: unknown): b is ChartRowBox => {
+  const x = b as Partial<ChartRowBox> | null | undefined;
+  return x != null && typeof x === 'object' && typeof x.eventId === 'string' && x.eventId !== '' && typeof x.attachmentId === 'string' &&
+    Number.isInteger(x.page) && Number.isInteger(x.row);
+};
+
+/** The draft rows with a box and a first day. */
+function boxedRowsOf (rows: ChartDraftRow[]): BoxedRow[] {
+  const out: BoxedRow[] = [];
+  rows.forEach((row, i) => {
+    const start = indexOfDay(row.startDate);
+    if (!isBox(row.box) || start == null) return;
+    out.push({ id: row.id, n: i + 1, box: row.box, start, length: Math.max(row.length ?? 0, ...row.days.map(d => d.day), 1) });
+  });
+  return out;
+}
+
+const sameDocument = (a: { eventId?: unknown; attachmentId?: unknown; page?: unknown }, b: ChartRowBox): boolean =>
+  a.eventId === b.eventId && a.attachmentId === b.attachmentId && a.page === b.page;
+
+/**
+ * B-2026-12-14-27: the other draft row whose box a record was saved from, on a day two rows of the paper chart share: its
+ * anchor names this row's document and page, its grid another row, that row is a dated draft row, and the record's column
+ * is the one that row gives the day. Null for anything else (compared with this row's draft, as before).
+ */
+function otherRowOf (event: ChartEvent, own: ChartRowBox, rows: BoxedRow[], index: number): BoxedRow | null {
+  const anchor = event.clientData?.hdsSourceAnchor as { eventId?: unknown; attachmentId?: unknown; page?: unknown } | null | undefined;
+  const grid = event.clientData?.hdsSourceGrid as { row?: unknown; column?: unknown } | null | undefined;
+  if (anchor == null || typeof anchor !== 'object' || grid == null || typeof grid !== 'object') return null;
+  if (!sameDocument(anchor, own) || !Number.isInteger(grid.row) || grid.row === own.row) return null;
+  const other = rows.find(r => sameDocument(r.box, own) && r.box.row === grid.row);
+  if (other == null) return null;
+  const column = index - other.start + 1;
+  return column >= 1 && column <= other.length && grid.column === column ? other : null;
+}
+
 /** A draft row: its days dated from its start when it has one, what she recorded on them beside the draft, and how they compare. */
-function draftCycle<T extends ChartEvent> (row: ChartDraftRow<T>, n: number, byDay: Map<number, T[]>, placed: Set<number>, rep: Representation, computed: boolean): ChartCycle<T> {
+function draftCycle<T extends ChartEvent> (row: ChartDraftRow<T>, n: number, byDay: Map<number, T[]>, placed: Set<number>, rep: Representation, computed: boolean, boxed: BoxedRow[]): ChartCycle<T> {
   const start = row.startDate == null ? null : indexOfDay(row.startDate);
   if (row.startDate != null && start == null) throw new Error(`buildCycleChart: a draft row's startDate must be YYYY-MM-DD, not "${row.startDate}"`);
   const drafts = new Map<number, ChartDraftRow<T>['days'][number]>();
@@ -340,8 +401,17 @@ function draftCycle<T extends ChartEvent> (row: ChartDraftRow<T>, n: number, byD
   for (let day = 1; day <= length; day++) {
     const index = start == null ? null : start + day - 1;
     if (index != null) placed.add(index);
-    const recorded = index == null ? [] : [...(byDay.get(index) ?? [])].sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
+    const all = index == null ? [] : [...(byDay.get(index) ?? [])].sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
+    // B-2026-12-14-27: what she saved from another row's box of the day is that row's, not this row's record
+    const recorded: T[] = [];
+    const others = new Map<BoxedRow, T[]>();
+    for (const e of all) {
+      const other = index != null && isBox(row.box) ? otherRowOf(e, row.box, boxed, index) : null;
+      if (other == null) recorded.push(e);
+      else others.set(other, [...(others.get(other) ?? []), e]);
+    }
     const out: ChartDay<T> = { day, ...(index != null ? { date: dateOfIndex(index) } : {}), ...layerOf(recorded, rep) };
+    if (others.size > 0) out.otherRows = [...others].sort((a, b) => a[0].n - b[0].n).map(([r, events]) => ({ ...layerOf(events, rep), cycleId: r.id, row: r.n }));
     const given = drafts.get(day);
     if (given) {
       out.draft = { ...layerOf(given.state === 'unread' ? [] : given.events, rep), state: given.state, ...(given.ref !== undefined ? { ref: given.ref } : {}) };

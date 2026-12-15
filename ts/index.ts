@@ -51,7 +51,7 @@ export type { PeakNotation, PeakNotationOptions } from './peakNotation.ts';
 export { buildCycleChart, canChart, peakLetterOf, CYCLE_START_ITEM, INTERCOURSE_ITEM, INTERCOURSE_LETTER, isDayToCheck, daysToCheck, nextToCheck } from './buildCycleChart.ts';
 export type {
   ChartEvent, ChartRow, CycleChartOptions, ChartCode, ChartBleeding, ChartLayer, ChartDay, ChartCycle, UnplacedReason, CycleChartModel,
-  DraftState, ChartDraft, ChartDraftRow, DaysToCheckOptions
+  DraftState, ChartDraft, ChartDraftRow, ChartRowBox, DaysToCheckOptions
 } from './buildCycleChart.ts';
 export { CycleChart, NUMBERED_DAYS, isCuratedDay, CURATED_MARK } from './CycleChart.tsx';
 export type { CycleChartProps, CycleChartDayTest } from './CycleChart.tsx';

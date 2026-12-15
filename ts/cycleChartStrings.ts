@@ -73,6 +73,14 @@ export const CYCLE_CHART_STRINGS = {
   noteCurated: { en: '{mark}: a record corrected by your contact.', fr: '{mark} : une note corrigée par votre contact.', es: '{mark}: un registro corregido por su contacto.', it: '{mark}: una registrazione corretta dal suo contatto.', 'pt-BR': '{mark}: um registro corrigido pelo seu contato.' },
   noteCorrected: { en: '{mark}: corrected by you.', fr: '{mark} : corrigé par vous.', es: '{mark}: corregido por usted.', it: '{mark}: corretto da te.', 'pt-BR': '{mark}: corrigido por você.' },
   noteSame: { en: '{mark}: already recorded, the same.', fr: '{mark} : déjà noté, identique.', es: '{mark}: ya registrado, igual.', it: '{mark}: già registrato, uguale.', 'pt-BR': '{mark}: já registrado, igual.' },
+  otherRow: { en: 'also on {row}: {record}', fr: 'aussi sur {row} : {record}', es: 'también en {row}: {record}', it: 'anche su {row}: {record}', 'pt-BR': 'também em {row}: {record}' },
+  noteOtherRow: {
+    en: '{mark}: this day is also on another row of the paper chart; each row shows its own box.',
+    fr: '{mark} : ce jour figure aussi sur une autre ligne de la grille papier ; chaque ligne montre sa propre case.',
+    es: '{mark}: este día también está en otra fila del gráfico en papel; cada fila muestra su propia casilla.',
+    it: "{mark}: questo giorno è anche su un'altra riga del grafico cartaceo; ogni riga mostra la propria casella.",
+    'pt-BR': '{mark}: este dia também está em outra linha do gráfico em papel; cada linha mostra seu próprio quadrado.'
+  },
   noteDiffers: { en: '{mark}: recorded otherwise; the draft is written under the record.', fr: '{mark} : noté autrement ; le brouillon est écrit sous la note.', es: '{mark}: registrado de otra forma; el borrador está escrito debajo del registro.', it: '{mark}: registrato diversamente; la bozza è scritta sotto la registrazione.', 'pt-BR': '{mark}: registrado de outra forma; o rascunho está escrito abaixo do registro.' }
 } satisfies Record<string, I18nText>;
 

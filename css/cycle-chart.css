@@ -76,6 +76,8 @@
 /* a draft's stamp beside her record: the colour read, smaller than the day's own */
 .hdsfc-draft-stamp { display: block; width: 60%; margin: 1px auto; aspect-ratio: 1; }
 .hdsfc-draft-stamp svg { display: block; width: 100%; height: auto; }
+/* the box of another row of the paper chart on the same day: muted, never a conflict */
+.hdsfc-other-row { display: block; opacity: 0.75; color: var(--hdsfc-muted, color-mix(in srgb, currentColor 70%, transparent)); }
 .hdsfc-state { font-weight: 700; }
 /* a day she can act on: the whole cell is the button */
 .hdsfc-act {

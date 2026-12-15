@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Added
+- **A day two rows of the paper chart share, each with its own box** (B-2026-12-14-27, design Fable D64): since
+  data-model 4.88.0 two overlapping rows can each give a day a box; the second showed as "≠" (`differs`), read as a
+  conflict. A draft row takes an optional `box: { eventId, attachmentId, page, row }` (`ChartRowBox`, filled by the
+  host). A record of the day whose `clientData.hdsSourceAnchor` names the same document, attachment and page, whose
+  `hdsSourceGrid.row` is another dated draft row with a box, and whose `hdsSourceGrid.column` is the one that row gives
+  the day (within its length) leaves the day's own layer for `ChartDay.otherRows` (`ChartLayer & { cycleId, row }`):
+  never compared with this row's draft, never a peak or a count of this row. `relation` is computed on what remains
+  (nothing: the draft alone, dashed "?"; her own box saved: `same`). No new `relation` value.
+- `<CycleChart>` draws each other row's box under the cell, muted, after "↕" (`hdsfc-other-row`), says it with the day
+  (new string `otherRow`: "also on {row}: {record}", the row's heading) and explains it under the chart (new string
+  `noteOtherRow`), five languages. No "≠", no conflict styling.
+- Unchanged: a chart without `draftRows`, a draft row without `box`, a record with no anchor, from another document or
+  page, of this row, or whose column is not the other row's for that day (`differs` as before); `sameLayer`,
+  `isDayToCheck`. Tests in `cycleChartDraft.test.js`.
+
 ### Security
 - Dev dependency `brace-expansion` updated within its ranges (1.1.22, 5.1.4).
 

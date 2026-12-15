@@ -93,6 +93,12 @@ A draft is drawn in a dashed cell, its stamp hatched, with "?" (never as a recor
 read is "??", never an empty day; beside a record a draft is "✓" when it says the same, else written under "≠". The chart
 writes nothing: the host shows the day (`nextToCheck`, `daysToCheck`) and asks.
 
+Two rows of a paper chart can share a day, each with its own box. A row given its place on the paper
+(`box: { eventId, attachmentId, page, row }`: the document event, its attachment and page, the row's number there) draws
+what she saved from the other row's box of that day (her record's `clientData.hdsSourceAnchor` and `hdsSourceGrid`, its
+column the one that row gives the day) under the cell, muted, after "↕" (`ChartDay.otherRows`), never compared with this
+row's draft. Without `box`, every record of the day is compared, as before.
+
 `draftMarks='none'` is for a host that draws each day's state itself (a screen where every day is a draft): no "?" under
 a draft (nor the "…" / "✎" after it), and a day she settled (`actionable`, no longer `toCheck`) has its stamp plain, not
 hatched. "??", "≠", "✓" and the dashed outline stay, the notes under the chart follow, and what is spoken is unchanged.
