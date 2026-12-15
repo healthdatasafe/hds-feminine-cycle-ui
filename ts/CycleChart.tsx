@@ -92,6 +92,8 @@ interface Words {
   curated: boolean;
   /** `draftMarks` is not `none`: a draft's "?" (and the "…" / "✎" after it) is drawn */
   draftMarks: boolean;
+  /** The heading of another row of the chart (`ChartDay.otherRows`) */
+  rowTitle: (cycleId: string, row: number) => string;
 }
 
 function intlDate (date: string, style: 'long' | 'short', lang: string): string {
@@ -125,7 +127,11 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
     },
     letter: rep ? peakLetterOf(rep) : '',
     curated: props.markCurated === true,
-    draftMarks: props.draftMarks !== 'none'
+    draftMarks: props.draftMarks !== 'none',
+    rowTitle: (cycleId, row) => {
+      const cycle = model.cycles.find(c => c.id === cycleId);
+      return cycle ? titleOf(cycle, words) : words.say('row', { n: row });
+    }
   };
   const id = useId();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -134,7 +140,7 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
 
   const cycles = newestFirst ? [...model.cycles].reverse() : model.cycles;
   const days = model.cycles.flatMap(c => c.days);
-  const layers: ChartLayer[] = [...days, ...days.flatMap(d => d.draft ? [d.draft] : [])];
+  const layers: ChartLayer[] = [...days, ...days.flatMap(d => d.draft ? [d.draft] : []), ...days.flatMap(d => d.otherRows ?? [])];
   const otherMethods = [...new Set(layers.flatMap(d => d.otherMethods))];
   const unlistedStamps = [...new Set(layers.flatMap(d => d.unlistedStamps))];
   const drafts = days.flatMap(d => d.draft ? [{ day: d, draft: d.draft }] : []);
@@ -207,6 +213,7 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
       {drafts.some(({ day, draft }) => draft.state === 'edited' && stateMarkDrawn(day)) && <p className='hdsfc-note'>{words.say('noteCorrected', { mark: MARK.edited })}</p>}
       {drafts.some(({ day }) => day.relation === 'same') && <p className='hdsfc-note'>{words.say('noteSame', { mark: MARK.same })}</p>}
       {drafts.some(({ day }) => day.relation === 'differs') && <p className='hdsfc-note'>{words.say('noteDiffers', { mark: MARK.differs })}</p>}
+      {days.some(d => (d.otherRows?.length ?? 0) > 0) && <p className='hdsfc-note'>{words.say('noteOtherRow', { mark: OTHER_ROW })}</p>}
       {words.curated && days.some(isCuratedDay) && <p className='hdsfc-note'>{words.say('noteCurated', { mark: CURATED_MARK })}</p>}
       {model.unplaced.length > 0 && <p className='hdsfc-note'>{unplacedText(model, words)}</p>}
       {interactive && <span ref={end} tabIndex={-1} className='hdsfc-end' />}
@@ -371,10 +378,20 @@ function DayCell ({ day, representationId, words }: { day: ChartDay; representat
           {words.draftMarks && <TextLine text={MARK.draft + marks()} className='hdsfc-state' />}
         </span>
       )}
+      {/* B-2026-12-14-27: the box of another row of the paper chart on this day, muted, never compared */}
+      {day.otherRows?.map(other => (
+        <span key={other.cycleId} className='hdsfc-other-row' data-other-row={other.row}>
+          <TextLine text={OTHER_ROW} className='hdsfc-state' />
+          <LayerLines layer={other} words={words} />
+        </span>
+      ))}
       {words.curated && isCuratedDay(day) && <TextLine text={CURATED_MARK} className='hdsfc-state hdsfc-curated' />}
     </span>
   );
 }
+
+/** The mark of a box of another row of the paper chart on the same day (`ChartDay.otherRows`), explained under the chart. */
+const OTHER_ROW = '↕';
 
 /**
  * A draft's stamp beside her record (0.23.0): the stamp alone, as the picker draws it, smaller than the day's own, so she
@@ -484,8 +501,11 @@ function layerText (layer: ChartLayer, words: Words): string {
 
 /** A day as it is spoken: everything that is drawn, and that nothing is when nothing is; a draft says it is not saved. */
 function dayText (day: ChartDay, words: Words): string {
-  const said = draftText(day, words);
-  return words.curated && isCuratedDay(day) ? [said, words.say('curatedBy')].filter(Boolean).join(', ') : said;
+  const own = draftText(day, words);
+  const said = words.curated && isCuratedDay(day) ? [own, words.say('curatedBy')].filter(Boolean).join(', ') : own;
+  // B-2026-12-14-27: then the other rows' boxes of the day
+  const others = (day.otherRows ?? []).map(o => words.say('otherRow', { row: words.rowTitle(o.cycleId, o.row), record: layerText(o, words) }));
+  return [said, ...others].filter(Boolean).join('; ');
 }
 
 function draftText (day: ChartDay, words: Words): string {
