@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.26.0] - 2026-12-15
 
 ### Added
 - **A day two rows of the paper chart share, each with its own box** (B-2026-12-14-27, design Fable D64): since
