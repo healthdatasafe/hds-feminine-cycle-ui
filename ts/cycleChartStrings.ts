@@ -53,6 +53,8 @@ export const CYCLE_CHART_STRINGS = {
   draftEmpty: { en: 'nothing read', fr: 'rien de lu', es: 'nada leído', it: 'nulla di letto', 'pt-BR': 'nada lido' },
   unread: { en: 'written on the chart, not read', fr: 'écrit sur le tableau, non lu', es: 'escrito en el gráfico, sin leer', it: 'scritto sul grafico, non letto', 'pt-BR': 'escrito no gráfico, não lido' },
   recordedUnread: { en: '{record}; on the chart, something written that was not read', fr: '{record} ; sur le tableau, quelque chose d’écrit, non lu', es: '{record}; en el gráfico, algo escrito sin leer', it: '{record}; sul grafico, qualcosa di scritto non letto', 'pt-BR': '{record}; no gráfico, algo escrito não lido' },
+  notVisible: { en: 'Not visible on the photo', fr: 'Non visible sur la photo', es: 'No visible en la foto', it: 'Non visibile nella foto', 'pt-BR': 'Não visível na foto' },
+  recordedNotVisible: { en: '{record}; not visible on the photo', fr: '{record} ; non visible sur la photo', es: '{record}; no visible en la foto', it: '{record}; non visibile nella foto', 'pt-BR': '{record}; não visível na foto' },
   partNotRead: { en: 'part not read', fr: 'une partie non lue', es: 'una parte sin leer', it: 'una parte non letta', 'pt-BR': 'uma parte não lida' },
   corrected: { en: 'corrected by you', fr: 'corrigé par vous', es: 'corregido por usted', it: 'corretto da te', 'pt-BR': 'corrigido por você' },
   same: { en: '{record}, already recorded, same', fr: '{record}, déjà noté, identique', es: '{record}, ya registrado, igual', it: '{record}, già registrato, uguale', 'pt-BR': '{record}, já registrado, igual' },

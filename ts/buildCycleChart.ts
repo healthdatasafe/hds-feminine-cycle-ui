@@ -64,9 +64,14 @@ export interface CycleChartOptions<T extends ChartEvent = ChartEvent> {
 
 /**
  * A day of a draft, as the host has it: `draft` read and not saved; `edited` changed by her; `incomplete` part of it not
- * read; `unread` written on the chart and not read (its events are not drawn: it is a cell, never an empty day).
+ * read; `unread` written on the chart and not read (its events are not drawn: it is a cell, never an empty day);
+ * `not-visible` (B-2026-12-15-11, data-model 4.93.0) its box is outside the photo: no events, never compared, never a peak
+ * or a count, never to check.
  */
-export type DraftState = 'draft' | 'edited' | 'incomplete' | 'unread';
+export type DraftState = 'draft' | 'edited' | 'incomplete' | 'unread' | 'not-visible';
+
+/** A draft day with nothing read on it: written and not read, or not on the photo. Its events are never drawn nor compared. */
+const nothingRead = (state: DraftState): boolean => state === 'unread' || state === 'not-visible';
 
 /** A row of a draft. Without `startDate` (its first day not answered) its days have no date, and nothing recorded is drawn in it. */
 export interface ChartDraftRow<T extends ChartEvent = ChartEvent> {
@@ -200,10 +205,12 @@ export interface CycleChartModel<T extends ChartEvent = ChartEvent> {
 
 /**
  * A day she can act on, by default: a draft, unless it says the same as what she recorded; 0.23.0: a draft that says the
- * same and adds a stamp (`newStamp`) is still to check; 0.25.0: or adds intercourse (`newIntercourse`).
+ * same and adds a stamp (`newStamp`) is still to check; 0.25.0: or adds intercourse (`newIntercourse`). Never a day not on
+ * the photo (`not-visible`): there is nothing to confirm.
  */
 export function isDayToCheck (day: ChartDay): boolean {
-  return day.draft != null && (day.relation !== 'same' || day.newStamp === true || day.newIntercourse === true);
+  if (day.draft == null || day.draft.state === 'not-visible') return false;
+  return day.relation !== 'same' || day.newStamp === true || day.newIntercourse === true;
 }
 
 export interface DaysToCheckOptions<T extends ChartEvent = ChartEvent> {
@@ -414,9 +421,9 @@ function draftCycle<T extends ChartEvent> (row: ChartDraftRow<T>, n: number, byD
     if (others.size > 0) out.otherRows = [...others].sort((a, b) => a[0].n - b[0].n).map(([r, events]) => ({ ...layerOf(events, rep), cycleId: r.id, row: r.n }));
     const given = drafts.get(day);
     if (given) {
-      out.draft = { ...layerOf(given.state === 'unread' ? [] : given.events, rep), state: given.state, ...(given.ref !== undefined ? { ref: given.ref } : {}) };
+      out.draft = { ...layerOf(nothingRead(given.state) ? [] : given.events, rep), state: given.state, ...(given.ref !== undefined ? { ref: given.ref } : {}) };
       // her intercourse alone is not a record to compare the draft with
-      if (given.state !== 'unread' && recorded.some(e => !isIntercourse(e))) {
+      if (!nothingRead(given.state) && recorded.some(e => !isIntercourse(e))) {
         out.relation = sameLayer(out, out.draft) ? 'same' : 'differs';
         if (holdsStamp(out.draft) && !holdsStamp(out)) out.newStamp = true;
         if (out.draft.intercourse && !out.intercourse) out.newIntercourse = true;
@@ -426,10 +433,10 @@ function draftCycle<T extends ChartEvent> (row: ChartDraftRow<T>, n: number, byD
   }
   markPeak(days, rep, computed);
   // the draft's own peak and count: what the chart has written, never computed
-  const marks: PeakDay[] = days.map(d => ({ day: d.day, events: d.draft != null && d.draft.state !== 'unread' ? d.draft.events : [] }));
+  const marks: PeakDay[] = days.map(d => ({ day: d.day, events: d.draft != null && !nothingRead(d.draft.state) ? d.draft.events : [] }));
   markPeak(marks, rep, false);
   for (const day of days) {
-    if (day.draft == null || day.draft.state === 'unread') continue;
+    if (day.draft == null || nothingRead(day.draft.state)) continue;
     const { peak, count } = marks[day.day - 1];
     if (peak) day.draft.peak = peak;
     if (count != null) day.draft.count = count;
