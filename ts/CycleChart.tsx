@@ -146,7 +146,8 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
   const drafts = days.flatMap(d => d.draft ? [{ day: d, draft: d.draft }] : []);
 
   const interactive = onActivateDay != null;
-  const actionable: CycleChartDayTest<T> = props.actionable ?? isDayToCheck;
+  // B-2026-12-15-11: a day not on the photo has nothing to confirm: never a button, whatever the host says
+  const actionable: CycleChartDayTest<T> = (day, cycle) => day.draft?.state !== 'not-visible' && (props.actionable ?? isDayToCheck)(day, cycle);
   const stillToCheck: CycleChartDayTest<T> = props.toCheck ?? actionable;
   // "Next to check" goes through the days that are buttons and still to check
   const checkOptions = { actionable: (day: ChartDay<T>, cycle: ChartCycle<T>) => actionable(day, cycle) && stillToCheck(day, cycle), newestFirst };
@@ -205,7 +206,7 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
         <p className='hdsfc-note'>{words.say('noteOtherMethod', { mark: OTHER_METHOD, methods: otherMethods.map(id => id ? words.method(id) : words.say('methodNone')).join(', ') })}</p>
       )}
       {unlistedStamps.length > 0 && <p className='hdsfc-note'>{words.say('noteUnlistedStamp', { mark: UNLISTED_STAMP, stamps: unlistedStamps.join(', ') })}</p>}
-      {drafts.some(({ day, draft }) => draft.state !== 'unread' && (day.relation !== 'same' || day.newStamp === true || day.newIntercourse === true)) && (
+      {drafts.some(({ day, draft }) => draft.state !== 'unread' && draft.state !== 'not-visible' && (day.relation !== 'same' || day.newStamp === true || day.newIntercourse === true)) && (
         <p className='hdsfc-note'>{words.draftMarks ? words.say('noteDraft', { mark: MARK.draft }) : words.say('noteDraftDashed')}</p>
       )}
       {drafts.some(({ draft }) => draft.state === 'unread') && <p className='hdsfc-note'>{words.say('noteUnread', { mark: MARK.unread })}</p>}
@@ -294,7 +295,7 @@ function CycleTable<T extends ChartEvent> ({ cycle, chartId, representationId, c
                 const heard = <span className='hdsfc-sr'>{words.say('dayButton', { day: dayHeader(day, words), text: dayText(day, words) })}</span>;
                 return (
                   <td
-                    key={day.day} headers={`${id}d${day.day}`} className='hdsfc-cell' data-peak={draftAlone(day) ? day.draft?.peak : day.peak}
+                    key={day.day} headers={`${id}d${day.day}`} className={draftAlone(day) && day.draft?.state === 'not-visible' ? 'hdsfc-cell hdsfc-not-visible' : 'hdsfc-cell'} data-peak={draftAlone(day) ? day.draft?.peak : day.peak}
                     data-draft={draftAlone(day) ? day.draft?.state : undefined} data-relation={day.relation}
                     data-stamp={plainStamp(day) ? 'plain' : undefined}
                   >
@@ -354,7 +355,10 @@ function DayCell ({ day, representationId, words }: { day: ChartDay; representat
       <LayerLines layer={drawn} words={words} />
       {draft?.state === 'unread' && alone && <TextLine text={MARK.unread} className='hdsfc-state' />}
       {draft?.state === 'unread' && !alone && <span className='hdsfc-draft-part'><TextLine text={MARK.unread} className='hdsfc-state' /></span>}
-      {draft && draft.state !== 'unread' && alone && words.draftMarks && <TextLine text={MARK.draft + marks()} className='hdsfc-state' />}
+      {/* B-2026-12-15-11: a box outside the photo, hatched and empty, said in words; beside a record, under it */}
+      {draft?.state === 'not-visible' && alone && <StampName lines={wordLines(words.say('notVisible'))} className='hdsfc-not-visible-label' />}
+      {draft?.state === 'not-visible' && !alone && <span className='hdsfc-draft-part hdsfc-not-visible'><StampName lines={wordLines(words.say('notVisible'))} className='hdsfc-not-visible-label' /></span>}
+      {draft && draft.state !== 'unread' && draft.state !== 'not-visible' && alone && words.draftMarks && <TextLine text={MARK.draft + marks()} className='hdsfc-state' />}
       {day.relation === 'same' && <TextLine text={MARK.same + marks()} className='hdsfc-state' />}
       {/* 0.23.0: a stamp the draft adds to the same record, its swatch and name, not saved; 0.25.0: and its intercourse */}
       {draft && day.relation === 'same' && ((day.newStamp && draft.stamp) || day.newIntercourse) && (
@@ -455,10 +459,10 @@ function CodeLines ({ code, before = '' }: { code: ChartCode; before?: string })
   );
 }
 
-function StampName ({ lines }: { lines: string[] }): React.JSX.Element {
+function StampName ({ lines, className = 'hdsfc-stamp-name' }: { lines: string[]; className?: string }): React.JSX.Element {
   // one size for its lines: the longest one's
   const longest = lines.reduce((a, b) => b.length > a.length ? b : a, '');
-  return <>{lines.map((line, i) => <TextLine key={i} text={line} fit={longest} className='hdsfc-stamp-name' />)}</>;
+  return <>{lines.map((line, i) => <TextLine key={i} text={line} fit={longest} className={className} />)}</>;
 }
 
 const LINE = { width: 100, height: 34 };
@@ -515,6 +519,7 @@ function draftText (day: ChartDay, words: Words): string {
   const draft = day.draft;
   if (draft == null) return record;
   if (draft.state === 'unread') return day.events.length > 0 ? words.say('recordedUnread', { record }) : words.say('unread');
+  if (draft.state === 'not-visible') return day.events.length > 0 ? words.say('recordedNotVisible', { record }) : words.say('notVisible');
   const state = [...(draft.state === 'incomplete' ? [words.say('partNotRead')] : []), ...(draft.state === 'edited' ? [words.say('corrected')] : [])];
   if (day.relation === 'same' && day.newIntercourse) {
     // 0.25.0: what the draft adds to the same record

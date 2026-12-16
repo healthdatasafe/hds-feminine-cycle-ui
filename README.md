@@ -76,7 +76,7 @@ const model = buildCycleChart(recordedEvents, registry.get('creighton'), {
   dayOf, today,
   draftRows: [{
     id: 'row-1', startDate: '2026-10-29',         // no startDate: its first day is not answered, its days have no date
-    days: [{ day: 1, events: [proposal], state: 'draft', ref: candidateId }]   // 'draft' | 'edited' | 'incomplete' | 'unread'
+    days: [{ day: 1, events: [proposal], state: 'draft', ref: candidateId }]   // 'draft' | 'edited' | 'incomplete' | 'unread' | 'not-visible'
   }]
 });
 <CycleChart

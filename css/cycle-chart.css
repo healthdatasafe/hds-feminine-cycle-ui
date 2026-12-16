@@ -78,6 +78,9 @@
 .hdsfc-draft-stamp svg { display: block; width: 100%; height: auto; }
 /* the box of another row of the paper chart on the same day: muted, never a conflict */
 .hdsfc-other-row { display: block; opacity: 0.75; color: var(--hdsfc-muted, color-mix(in srgb, currentColor 70%, transparent)); }
+/* a box outside the photo (`not-visible`): hatched, empty, said in words */
+.hdsfc-not-visible { background: repeating-linear-gradient(135deg, color-mix(in srgb, currentColor 22%, transparent) 0 1.5px, transparent 1.5px 6px); }
+.hdsfc-not-visible-label { color: var(--hdsfc-muted, color-mix(in srgb, currentColor 70%, transparent)); }
 .hdsfc-state { font-weight: 700; }
 /* a day she can act on: the whole cell is the button */
 .hdsfc-act {
@@ -115,7 +118,7 @@
 
 @media print {
   .hdsfc-next, .hdsfc-skip { display: none; }
-  .hdsfc-cell[data-draft] .hdsfc-stamp::after { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .hdsfc-cell[data-draft] .hdsfc-stamp::after, .hdsfc-not-visible { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .hdsfc-chart { color: #000; background: none; }
   .hdsfc-scroll { overflow: visible; }
   .hdsfc-table { min-width: 0; }

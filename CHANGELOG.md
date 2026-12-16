@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **A day whose box is outside the photo** (B-2026-12-15-11, data-model 4.93.0 reason `not-visible`): `DraftState`
+  gains `'not-visible'`. `buildCycleChart` reads no events of such a day (as `unread`): no value, no `relation`, never
+  a peak nor counted after one. `isDayToCheck` is false for it, and `<CycleChart>` never makes it a button (whatever the
+  host's `actionable`) nor counts it in "Next to check".
+- `<CycleChart>` draws it as a hatched, empty cell (`hdsfc-not-visible`, dashed as a draft) with the words "Not visible
+  on the photo" (new string `notVisible`); beside her record, the record as it is and the words in a hatched box under
+  it (new string `recordedNotVisible`). Five languages. Never "??" nor "not read", no "?" and no draft note for it.
+- Unchanged: every other state, and a chart without a `not-visible` day. Test `notVisible.test.js`.
+
 ## [0.26.0] - 2026-12-15
 
 ### Added
