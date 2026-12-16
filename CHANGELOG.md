@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-16
+
 ### Added
 - **A day whose box is outside the photo** (B-2026-12-15-11, data-model 4.93.0 reason `not-visible`): `DraftState`
   gains `'not-visible'`. `buildCycleChart` reads no events of such a day (as `unread`): no value, no `relation`, never
