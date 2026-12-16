@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Docs
+- 0.27.0, note for hosts: `CYCLE_CHART_STRINGS` has two new words, `notVisible` and `recordedNotVisible`. A host that
+  checks its own translations against them (MF did) must add both when it takes 0.27.0.
+
 ## [0.27.0] - 2026-12-16
 
 ### Added
