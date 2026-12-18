@@ -82,7 +82,7 @@ const model = buildCycleChart(recordedEvents, registry.get('creighton'), {
 <CycleChart
   model={model} columns={7}
   onActivateDay={(cycle, day) => show(cycle, day)}  // each day to check is a <button>; "Next to check"; a skip per row
-  actionable={(day) => day.draft != null}            // optional: the days that are buttons (default: isDayToCheck)
+  actionable={(day) => day.draft != null}            // optional: the days that are buttons (default: isDayToCheck; a 'not-visible' day always is, never to check)
   toCheck={(day) => !settled.has(day.day)}           // optional: of those, the ones "Next to check" counts (default: actionable)
   selected={shown} rowNote={(cycle) => <RowConfirm cycle={cycle} />}
   draftMarks='none'                                  // optional: the host marks each day's state itself (default: 'default')
