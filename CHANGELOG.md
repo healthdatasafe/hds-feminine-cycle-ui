@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-18
+
+### Fixed
+- **A day not visible on the photo can be opened** (B-2026-12-18-7): 0.27.0 never made it a button, so a host's card for
+  it ("Enter this day" / Skip in hds-forms ChartReview and hds-reader-ui ChartCheck) could not be reached from the chart.
+  With `onActivateDay`, a `not-visible` day is now always a button (whatever the host's `actionable`) that gives the host
+  the day, named like any other day ("Not visible on the photo"), still hatched. It stays never to check: `isDayToCheck`
+  false, never counted nor visited by "Next to check" (whatever the host's `toCheck`), never a settled stamp under
+  `draftMarks: 'none'`. Tests in `notVisible.test.js` (a click, with dev dependency `happy-dom`).
+
 ### Docs
 - 0.27.0, note for hosts: `CYCLE_CHART_STRINGS` has two new words, `notVisible` and `recordedNotVisible`. A host that
   checks its own translations against them (MF did) must add both when it takes 0.27.0.

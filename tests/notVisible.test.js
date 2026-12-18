@@ -36,15 +36,51 @@ test('not-visible: no value, no relation, no peak, never in the count after the 
   assert.deepEqual([d4.draft.state, d4.relation, d4.code], ['not-visible', undefined, { code: '6C', frequency: 'X1' }]);
 });
 
-test('not-visible: never to check, never a button, not counted in "Next to check"', () => {
+test('not-visible: never to check, a button all the same (B-2026-12-18-7), not counted in "Next to check"', () => {
   const m = model();
   assert.equal(isDayToCheck({ draft: { state: 'not-visible' } }), false);
   assert.deepEqual(daysToCheck(m).map(t => t.day.day), [1, 3]);
   const h = html(m, { onActivateDay: () => {} });
-  assert.deepEqual(cells(h).map(c => c.body.startsWith('<button')), [true, false, true, false]);
+  assert.deepEqual(cells(h).map(c => c.body.startsWith('<button')), [true, true, true, true]);
   assert.match(h, /Next to check \(2 left\)/);
-  // a host that makes every draft a button: still not this one
-  assert.deepEqual(cells(html(m, { onActivateDay: () => {}, actionable: (day) => day.draft != null })).map(c => c.body.startsWith('<button')), [true, false, true, false]);
+  // hatched as before, the button inside the cell
+  assert.match(cells(h)[1].attrs, /class="hdsfc-cell hdsfc-not-visible"/);
+  assert.doesNotMatch(cells(h)[1].attrs, /data-stamp/);
+  // a host that makes only some days buttons, or counts every button: still a button, still not to check
+  const only1 = { onActivateDay: () => {}, actionable: (day) => day.day === 1, toCheck: () => true };
+  assert.deepEqual(cells(html(m, only1)).map(c => c.body.startsWith('<button')), [true, true, false, true]);
+  assert.match(html(m, only1), /Next to check \(1 left\)/);
+  // `draftMarks: 'none'`: a button not to check, yet never drawn as a settled stamp
+  assert.deepEqual(cells(html(m, { ...only1, draftMarks: 'none' })).map(c => /data-stamp/.test(c.attrs)), [false, false, false, false]);
+});
+
+test('not-visible: a click opens it, the host is given the day; "Next to check" goes past it', async () => {
+  const { Window } = await import('happy-dom');
+  const window = new Window();
+  const globals = { window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node, IS_REACT_ACT_ENVIRONMENT: true };
+  const before = Object.fromEntries(Object.keys(globals).map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  Object.assign(globalThis, globals);
+  try {
+    const { act } = await import('react');
+    const { createRoot } = await import('react-dom/client');
+    const m = model();
+    const opened = [];
+    const root = createRoot(window.document.body.appendChild(window.document.createElement('div')));
+    await act(async () => root.render(createElement(CycleChart, { model: m, onActivateDay: (cycle, day) => opened.push(day.day), selected: { cycleId: m.cycles[0].id, day: 1 } })));
+    const buttons = [...window.document.querySelectorAll('button.hdsfc-act')];
+    assert.match(buttons[1].textContent, /Not visible on the photo/);
+    await act(async () => buttons[1].click());
+    assert.deepEqual(opened, [2]);
+    assert.equal(window.document.activeElement, buttons[1]);
+    await act(async () => window.document.querySelector('button.hdsfc-next').click());
+    assert.deepEqual(opened, [2, 3]);
+    await act(async () => root.unmount());
+  } finally {
+    for (const [k, d] of Object.entries(before)) {
+      if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k];
+    }
+    await window.happyDOM.close();
+  }
 });
 
 test('not-visible: a hatched, empty cell with its label; beside a record, under it; never "not read"', () => {

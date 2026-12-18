@@ -35,12 +35,15 @@ export interface CycleChartProps<T extends ChartEvent = ChartEvent> {
    * Nothing is written by the chart: the host shows the day and asks.
    */
   onActivateDay?: (cycle: ChartCycle<T>, day: ChartDay<T>) => void;
-  /** The days she can act on, each a button. Default: a draft, unless it is the same as what she recorded. */
+  /**
+   * The days she can act on, each a button. Default: a draft, unless it is the same as what she recorded. A day not
+   * visible on the photo (`not-visible`) is always one (0.28.0), and never to check.
+   */
   actionable?: CycleChartDayTest<T>;
   /**
    * Of the days she can act on, those still to check: "Next to check (n left)" counts them and goes through them in the
    * order drawn. A day she has settled stays a button (she can open it again) and is no longer counted. Default:
-   * `actionable`, else `isDayToCheck`.
+   * `actionable`, else `isDayToCheck`. Never a day not visible on the photo.
    */
   toCheck?: CycleChartDayTest<T>;
   /** The day the host shows. */
@@ -146,14 +149,16 @@ export function CycleChart<T extends ChartEvent> (props: CycleChartProps<T>): Re
   const drafts = days.flatMap(d => d.draft ? [{ day: d, draft: d.draft }] : []);
 
   const interactive = onActivateDay != null;
-  // B-2026-12-15-11: a day not on the photo has nothing to confirm: never a button, whatever the host says
-  const actionable: CycleChartDayTest<T> = (day, cycle) => day.draft?.state !== 'not-visible' && (props.actionable ?? isDayToCheck)(day, cycle);
-  const stillToCheck: CycleChartDayTest<T> = props.toCheck ?? actionable;
+  // B-2026-12-15-11: a day not on the photo has nothing to confirm: never to check, whatever the host says. B-2026-12-18-7:
+  // but she can open it (to enter the day herself, or skip it): always a button
+  const notVisible = (day: ChartDay<T>): boolean => day.draft?.state === 'not-visible';
+  const actionable: CycleChartDayTest<T> = (day, cycle) => notVisible(day) || (props.actionable ?? isDayToCheck)(day, cycle);
+  const stillToCheck: CycleChartDayTest<T> = (day, cycle) => !notVisible(day) && (props.toCheck ?? actionable)(day, cycle);
   // "Next to check" goes through the days that are buttons and still to check
   const checkOptions = { actionable: (day: ChartDay<T>, cycle: ChartCycle<T>) => actionable(day, cycle) && stillToCheck(day, cycle), newestFirst };
   const isActionable = (day: ChartDay<T>, cycle: ChartCycle<T>): boolean => interactive && actionable(day, cycle);
   // `draftMarks: 'none'`: a draft alone she settled (one she can act on, no longer to check) has its stamp plain
-  const plainStamp = (day: ChartDay<T>, cycle: ChartCycle<T>): boolean => !words.draftMarks && draftAlone(day) && actionable(day, cycle) && !stillToCheck(day, cycle);
+  const plainStamp = (day: ChartDay<T>, cycle: ChartCycle<T>): boolean => !words.draftMarks && draftAlone(day) && !notVisible(day) && actionable(day, cycle) && !stillToCheck(day, cycle);
   // "…" and "✎" are written after the "?", and after the "✓", which stays
   const stateMarkDrawn = (day: ChartDay<T>): boolean => words.draftMarks || day.relation === 'same';
   const toCheck = interactive ? daysToCheck(model, checkOptions) : [];
